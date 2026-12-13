@@ -24,6 +24,18 @@ def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
 
+    # 0. ätljud: filen finns och Audio klarar både med och utan fil
+    assert os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds", "crunch.wav"))
+    import audio
+    a = audio.Audio()
+    assert a.ok and a.eat_sound is not None and a.eat_sound.get_length() > 0.5
+    a.play_eat(); a.play_eat(); a.stop_eat()
+    audio.EAT_FILE = os.path.join(tmp, "finns_inte.wav")
+    b = audio.Audio()
+    assert b.ok and b.eat_sound is None and "crunch0" in b.sounds
+    b.play_eat()
+    audio.EAT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds", "crunch.wav")
+
     # 1. bakgrundsborttagning: vit bakgrund blir genomskinlig, hunden består, vitt "öga" inne i hunden består
     img = pygame.Surface((200, 160))
     img.fill((255, 255, 255))
