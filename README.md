@@ -36,6 +36,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
   Släpp en hund på sängen så somnar den. Släpp den i badkaret så badar den (bara huvudet syns); lyfter du ut den droppar den vatten en stund.
 - **Välj verktyg** längst ner (eller tryck `1`–`5`) och **klicka på en hund**:
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
+- Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.
 - Håll musen över en hund för att se namn och hur mätarna mår
   (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
 - `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.

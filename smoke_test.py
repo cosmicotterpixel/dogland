@@ -109,6 +109,32 @@ def main():
         for _ in range(60):
             g.update(1 / 60)
         g.draw()
+    # hundar som pratar: två lediga hundar i samma rum möts och säger Bark/Woof, aldrig samma ord samtidigt
+    for dg in g.dogs:
+        dg.state, dg.partner, dg.in_tub, dg.on_bed, dg.held, dg.z = "idle", None, False, False, False, 0.0
+        dg.room, dg.x, dg.y = "vardagsrum", 600 + 120 * g.dogs.index(dg), 520
+        dg.timer = 99
+    g.social_t = 0
+    said, chats = set(), 0
+    for _ in range(60 * 14):
+        g.update(1 / 60)
+        words = [dg.say for dg in g.dogs if dg.say]
+        assert len(words) <= 1 or len(set(words)) == len(words), words
+        said.update(words)
+        chats += any(dg.state == "chat" for dg in g.dogs)
+        g.draw()
+    assert said & {"Bark", "Woof"} and chats, (said, chats)
+    # en dragen hund avbryter samtalet utan krasch
+    g.social_t = 0
+    for _ in range(200):
+        g.update(1 / 60)
+    g.dogs[0].held = True
+    for _ in range(30):
+        g.update(1 / 60)
+    g.dogs[0].held = False
+    g.dogs[0].state = "idle"
+    assert g.dogs[1].partner is None or g.dogs[1].partner is not g.dogs[0] or g.dogs[1].state != "chat"
+
     # hund tillbaka till listan
     n = len(g.dogs)
     ev(g, pygame.MOUSEBUTTONDOWN, (int(dog.x), int(dog.y) - 40))

@@ -248,16 +248,25 @@ class Dog:
         self.zzz_t = 0.0
         self.on_bed = False
         self.in_tub = False
+        self.partner = None      # samtalspartner (andra hunden) när hundarna möts och pratar
+        self.word, self.say, self.chat_t = "", "", 0.0
+        self.windows = []        # tider (sek) då hunden säger sitt ord i samtalet
         self.wet = 0.0           # sekunder kvar som hunden droppar vatten
         self.drip_t = 0.0
 
     # --- interaktioner (returnerar inget; effekter går via game)
+    def end_chat(self):
+        if self.state in ("meet", "wait", "chat"):
+            self.state, self.timer = "idle", random.uniform(2.0, 5.0)
+        self.partner, self.say = None, ""
+
     def wake(self):
         if self.state == "sleep":
             self.state, self.timer, self.on_bed = "idle", 1.0, False
 
     def start(self, state, dur, hops=0):
         self.wake()
+        self.partner, self.say = None, ""
         self.state, self.timer, self.hops = state, dur, hops
         if hops:
             self.hop()
@@ -269,6 +278,8 @@ class Dog:
     # --- uppdatering
     def update(self, dt, game):
         self.t_age += dt
+        if self.state != "chat" or self.held:
+            self.say = ""
         s = self.stats
         slp = self.state == "sleep"
         s["hunger"] = max(0.0, s["hunger"] - 0.004 * dt)
@@ -336,6 +347,8 @@ class Dog:
                 self.y += dy / d * min(sp, d)
                 if abs(dx) > 2:
                     self.facing = 1 if dx > 0 else -1
+        elif st in ("meet", "wait", "chat"):
+            self.update_social(dt, game)
         elif st in ("eat", "drink"):
             if int(self.t_age * 4) != int((self.t_age - dt) * 4):
                 if st == "eat":
@@ -358,6 +371,44 @@ class Dog:
         elif st == "happy":
             if self.timer <= 0:
                 self.state, self.timer = "idle", random.uniform(1.0, 3.0)
+
+    def update_social(self, dt, game):
+        p = self.partner
+        if p is None or p.held or p not in game.dogs or p.partner is not self or p.room != self.room \
+                or p.state not in ("meet", "wait", "chat"):
+            self.end_chat()
+            return
+        st = self.state
+        if st == "wait":
+            self.facing = 1 if p.x > self.x else -1
+            if self.timer <= 0:
+                self.end_chat()
+        elif st == "meet":
+            gap = 0.8 * (self.t.sprite.get_width() + p.t.sprite.get_width()) / 2
+            side = -1 if self.x < p.x else 1
+            lo, hi = game.house.floor_band(self.room)
+            x0, x1 = game.house.x_range(self.room, self.t.sprite.get_width())
+            tx, ty = min(x1, max(x0, p.x + side * gap)), min(hi, max(lo, p.y))
+            dx, dy = tx - self.x, ty - self.y
+            d = math.hypot(dx, dy)
+            if abs(dx) > 2:
+                self.facing = 1 if dx > 0 else -1
+            if d < 4 or self.timer < -14:
+                game.start_chat(self, p)
+            else:
+                step = min(85 * dt, d)
+                self.x += dx / d * step
+                self.y += dy / d * step
+        else:   # chat
+            self.chat_t += dt
+            self.facing = 1 if p.x > self.x else -1
+            said = any(a <= self.chat_t < b for a, b in self.windows)
+            text = self.word if said else ""
+            if text and not self.say:
+                game.audio.play("bark", self.t.bark_variant)
+            self.say = text
+            if self.chat_t >= 4.5:
+                self.end_chat()
 
     def finish_happy(self, game):
         self.stats["happy"] = min(1.0, self.stats["happy"] + 0.2)
@@ -386,6 +437,9 @@ class Dog:
         elif st == "walk":
             dy -= abs(math.sin(t * 9)) * 4
             ang = math.sin(t * 9) * 3
+        elif st == "chat" and self.say:
+            dy -= abs(math.sin(t * 10)) * 3
+            ang = math.sin(t * 12) * 3
         elif st in ("eat", "drink"):
             ang = (math.sin(t * 16) * 5 + 5) * -self.facing
             sy = 1 - 0.05 * abs(math.sin(t * 16))

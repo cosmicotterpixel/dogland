@@ -35,6 +35,7 @@ class Game:
         self.font = pygame.font.Font(None, 24)
         self.big = pygame.font.Font(None, 34)
         self.autosave = AUTOSAVE_SECS
+        self.social_t = random.uniform(5.0, 9.0)
         self.time = 0.0
         self.load()
 
@@ -103,6 +104,7 @@ class Game:
         dog.y = ground
         dog.tx, dog.ty, dog.room = dog.x, dog.y, room
         dog.held = False
+        dog.partner, dog.say = None, ''
         dog.state, dog.timer = "idle", random.uniform(1.5, 3.5)
         if on_bed:
             dog.state, dog.on_bed = "sleep", True
@@ -244,9 +246,40 @@ class Game:
             dog.wet = 0.0
         dog.tx, dog.ty = dog.x, dog.y
 
+    # ------------------------------------------------------------ hundar som pratar
+    def free_for_chat(self, d):
+        return (d.state in ("idle", "walk") and not d.held and not d.in_tub and not d.on_bed
+                and d.partner is None and d.z <= 0)
+
+    def start_social(self):
+        """Två lediga hundar i samma rum: den ena går fram till den andra för att prata."""
+        by_room = {}
+        for d in self.dogs:
+            if self.free_for_chat(d):
+                by_room.setdefault(d.room, []).append(d)
+        rooms = [r for r, ds in by_room.items() if len(ds) >= 2]
+        if not rooms:
+            return False
+        a, b = random.sample(by_room[random.choice(rooms)], 2)
+        a.state, a.partner, a.timer = "meet", b, 0.0
+        b.state, b.partner, b.timer = "wait", a, 14.0
+        return True
+
+    def start_chat(self, a, b):
+        """Båda är på plats: en säger Bark och den andra Woof, aldrig samtidigt."""
+        a.word, b.word = random.sample(("Bark", "Woof"), 2)
+        a.windows = [(0.3, 1.4), (3.2, 4.3)]      # a pratar, b svarar emellan; fönstren överlappar aldrig
+        b.windows = [(1.75, 2.85)]
+        for d in (a, b):
+            d.state, d.chat_t, d.say = "chat", 0.0, ""
+
     # ------------------------------------------------------------ uppdatera
     def update(self, dt):
         self.time += dt
+        self.social_t -= dt
+        if self.social_t <= 0:
+            self.social_t = random.uniform(8.0, 16.0)
+            self.start_social()
         for dog in self.dogs:
             dog.update(dt, self)
         if self.drag and self.drag["new"]:
@@ -291,13 +324,25 @@ class Game:
             pdraw.circle(s, (255, 190, 180), (bx - 4, by - 4), 3)
             pdraw.arc(s, (255, 255, 255), (bx - 9, by - 9, 18, 18), 0.6, 2.5, 2)
         # behovsbubbla
-        need = None if dog.held else dog.most_urgent()
+        if dog.say:
+            self.draw_speech(s, dog, rect, dog.say)
+        need = None if dog.held or dog.say else dog.most_urgent()
         if need and dog.state not in ("eat", "drink"):
             bx, by = int(dog.x), rect.top - 20 + int(math.sin(self.time * 4) * 3)
             pdraw.circle(s, (255, 255, 255), (bx, by), 20)
             pdraw.circle(s, (200, 170, 140), (bx, by), 20, 2)
             pdraw.polygon(s, (255, 255, 255), [(bx - 6, by + 16), (bx + 6, by + 16), (bx, by + 26)])
             draw_icon(s, {"food": "food", "water": "water", "sleep": "sleep"}[need], bx, by, 20)
+
+    def draw_speech(self, s, dog, rect, text):
+        t = self.big.render(text, True, INK)
+        b = t.get_rect().inflate(28, 18)
+        b.midbottom = (int(dog.x + dog.facing * 14), rect.top - 8 + int(math.sin(self.time * 6) * 2))
+        pdraw.rect(s, (255, 255, 255), b, border_radius=14)
+        pdraw.rect(s, (200, 170, 140), b, 3, border_radius=14)
+        tx = b.centerx - dog.facing * 6
+        pdraw.polygon(s, (255, 255, 255), [(tx - 8, b.bottom - 2), (tx + 8, b.bottom - 2), (tx - dog.facing * 4, b.bottom + 12)])
+        s.blit(t, t.get_rect(center=b.center))
 
     def draw_label(self, s, dog):
         r = dog.hit_rect()
