@@ -7,6 +7,7 @@ import pygame
 import save
 from pastel import pastel, pdraw
 from audio import Audio
+import dogs as dogs_mod
 from dogs import Dog, load_dog_types
 from effects import Effects
 from house import House
@@ -58,13 +59,19 @@ class Game:
             if d.get("sleeping"):
                 dog.state, dog.on_bed = "sleep", bool(d.get("on_bed"))
             dog.in_tub = bool(d.get("in_tub")) and room == "badrum"
+            try:
+                dog.unpetted = max(0.0, float(d.get("unpetted", 0.0)))
+            except (TypeError, ValueError):
+                pass
+            dog.sad = dog.unpetted >= dogs_mod.SAD_AFTER
             self.dogs.append(dog)
 
     def save(self):
         data = {"version": 1, "tool": self.tool, "muted": self.audio.muted, "dogs": [
             {"id": d.t.id, "room": d.room, "x": round(d.x, 1), "y": round(d.y, 1),
              "stats": {k: round(v, 3) for k, v in d.stats.items()},
-             "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub}
+             "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub,
+             "unpetted": round(d.unpetted, 1)}
             for d in self.dogs if not d.held]}
         return save.write(data)
 
@@ -137,9 +144,14 @@ class Game:
         if dog.state == "sleep":
             dog.wake()
         if tool == "pet":
-            s["happy"] = min(1.0, s["happy"] + 0.12)
-            dog.start("happy", 1.3, hops=1)
-            self.fx.hearts(cx, top, 4)
+            was_sad = dog.sad
+            dog.sad, dog.unpetted = False, 0.0
+            s["happy"] = min(1.0, s["happy"] + (0.3 if was_sad else 0.12))
+            dog.start("happy", 1.8 if was_sad else 1.3, hops=3 if was_sad else 1)
+            self.fx.hearts(cx, top, 8 if was_sad else 4)
+            if was_sad:                                 # glad igen!
+                self.fx.stars(cx, top + 30, 8)
+                self.audio.play("happy")
             self.audio.play("pet")
             if random.random() < 0.5:
                 self.audio.play("bark", dog.t.bark_variant)
@@ -248,7 +260,7 @@ class Game:
 
     # ------------------------------------------------------------ hundar som pratar
     def free_for_chat(self, d):
-        return (d.state in ("idle", "walk") and not d.held and not d.in_tub and not d.on_bed
+        return (d.state in ("idle", "walk") and not d.sad and not d.held and not d.in_tub and not d.on_bed
                 and d.partner is None and d.z <= 0)
 
     def start_social(self):
@@ -324,6 +336,8 @@ class Game:
             pdraw.circle(s, (255, 190, 180), (bx - 4, by - 4), 3)
             pdraw.arc(s, (255, 255, 255), (bx - 9, by - 9, 18, 18), 0.6, 2.5, 2)
         # behovsbubbla
+        if dog.sad and dog.t.sad is None and not dog.held and dog.state in ("idle", "walk", "meet", "wait", "chat"):
+            self.draw_sad_cloud(s, dog, rect)           # saknas ledsen sprite: regnmoln över hunden
         if dog.say:
             self.draw_speech(s, dog, rect, dog.say)
         need = None if dog.held or dog.say else dog.most_urgent()
@@ -347,6 +361,14 @@ class Game:
         pygame.draw.line(s, (235, 248, 255), (x0, wl), (x1, wl), 3)    # vattenlinjen
         f = h.tub_front
         s.blit(h.bg, f, f)
+
+    def draw_sad_cloud(self, s, dog, rect):
+        cx, cy = int(dog.x), rect.top - 14
+        for dx, dy, r in ((-14, 4, 11), (0, -4, 14), (14, 4, 11), (0, 6, 11)):
+            pdraw.circle(s, (150, 160, 180), (cx + dx, cy + dy), r)
+        for k in range(3):
+            ph = (self.time * 1.6 + k * 0.33) % 1.0
+            pdraw.line(s, (90, 150, 230), (cx - 10 + k * 10, cy + 18 + ph * 26), (cx - 10 + k * 10, cy + 24 + ph * 26), 2)
 
     def draw_speech(self, s, dog, rect, text):
         t = self.big.render(text, True, INK)

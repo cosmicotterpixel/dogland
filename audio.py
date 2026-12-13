@@ -143,6 +143,7 @@ class Audio:
         self._sound("pop", tone(0.07, lambda t: 400 + 500 * t, 0.4), 0.6)
         self._sound("thud", mix(tone(0.12, lambda t: 140 - 70 * t, 0.7), noise(0.05, 0.2, 0.15)), 0.8)
         self._sound("snore", tone(0.9, 110, 0.12, "sine", 0.3, 0.7, vib=0.05), 0.5)
+        self._sound("whine", seq([tone(0.25, lambda t: 620 - 150 * t, 0.3, "sine", 0.03, 0.6, vib=0.03), tone(0.35, lambda t: 470 - 160 * t, 0.28, "sine", 0.02, 0.8, vib=0.03)], 0.03), 0.6)
         self._sound("click", tone(0.04, 900, 0.3), 0.5)
         self._sound("splash", noise(0.35, 0.4, 0.6, 0.01, 0.9), 0.6)
         self._sound("happy", seq([tone(0.11, note(n), 0.3, "tri") for n in (0, 4, 7, 12)]), 0.7)

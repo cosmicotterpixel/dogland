@@ -37,6 +37,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
 - **Välj verktyg** längst ner (eller tryck `1`–`5`) och **klicka på en hund**:
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
 - Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.
+- En hund som inte klappats på en minut blir ledsen (ledsen pose, eller en regnmoln om hunden saknar ledsen bild). Klappa den så blir den glad igen och minuten börjar om.
 - Håll musen över en hund för att se namn och hur mätarna mår
   (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
 - `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.
@@ -60,6 +61,9 @@ Så fungerar det:
   innehåller `holding` (eller `hallen`, `hållen`, `lyft`), till exempel `Holding_Nisse.png`
   eller `Nisse_holding.png`. Den visas när man drar hunden. Saknas den används vanliga bilden.
   Är de två bilderna lika stora beskärs de likadant så att posen inte hoppar.
+- **Ledsen pose**: lägg en bild vars namn innehåller `sad` (eller `ledsen`), t.ex. `Sad_Nisse.png` eller
+  `Sad_Nisse.jpeg`. Den visas när hunden inte klappats på 60 sekunder. Har bilden vit/enfärgad bakgrund tas den bort
+  som vanligt. Saknas den visas ett litet regnmoln över hunden i stället.
 - **Sovpose**: lägg en bild vars namn innehåller `sleeping` (eller `sleep`, `sover`), t.ex.
   `Sleeping_Nisse.png`. Rita hunden *stående* – spelet roterar den 90° så att hunden ligger ner när den
   sover (med huvudet mot kudden i sängen). Saknas den används vanliga bilden.
