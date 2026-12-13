@@ -4,6 +4,8 @@ import random
 
 import pygame
 
+from pastel import pastel, pdraw
+
 _heart_cache = {}
 
 
@@ -12,11 +14,11 @@ def heart_surface(size, color=(240, 70, 110)):
     if key not in _heart_cache:
         s = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
         r = size * 0.5
-        pygame.draw.circle(s, color, (size * 0.5, size * 0.62), r)
-        pygame.draw.circle(s, color, (size * 1.5, size * 0.62), r)
-        pygame.draw.polygon(s, color, [(0.02 * size, size * 0.85), (size * 1.98, size * 0.85), (size, size * 1.9)])
+        pdraw.circle(s, color, (size * 0.5, size * 0.62), r)
+        pdraw.circle(s, color, (size * 1.5, size * 0.62), r)
+        pdraw.polygon(s, color, [(0.02 * size, size * 0.85), (size * 1.98, size * 0.85), (size, size * 1.9)])
         hl = tuple(min(255, c + 70) for c in color)
-        pygame.draw.circle(s, hl, (size * 0.4, size * 0.5), max(1, size * 0.14))
+        pdraw.circle(s, hl, (size * 0.4, size * 0.5), max(1, size * 0.14))
         _heart_cache[key] = s
     return _heart_cache[key]
 
@@ -96,18 +98,18 @@ class Effects:
                 s.set_alpha(alpha)
                 surf.blit(s, s.get_rect(center=(p.x + math.sin(p.seed + p.life * 6) * 6, p.y)))
             elif p.kind == "dot":
-                pygame.draw.circle(surf, p.color, (p.x, p.y), p.size)
+                pdraw.circle(surf, p.color, (p.x, p.y), p.size)
             elif p.kind == "star":
                 self._star(surf, p.x, p.y, p.size * (0.5 + f), p.color)
             elif p.kind == "bubble":
                 d = int(p.size * 2 + 2)
                 s = pygame.Surface((d, d), pygame.SRCALPHA)
-                pygame.draw.circle(s, (255, 255, 255, int(alpha * 0.45)), (d // 2, d // 2), p.size)
-                pygame.draw.circle(s, (170, 220, 255, alpha), (d // 2, d // 2), p.size, 2)
+                pdraw.circle(s, (255, 255, 255, int(alpha * 0.45)), (d // 2, d // 2), p.size)
+                pdraw.circle(s, (170, 220, 255, alpha), (d // 2, d // 2), p.size, 2)
                 surf.blit(s, (p.x - d // 2, p.y - d // 2))
             elif p.kind == "text":
                 f2 = pygame.font.Font(None, p.size)
-                s = f2.render(p.text, True, p.color)
+                s = f2.render(p.text, True, pastel(p.color))
                 s.set_alpha(alpha)
                 surf.blit(s, s.get_rect(center=(p.x, p.y)))
 
@@ -118,4 +120,4 @@ class Effects:
             rad = r if i % 2 == 0 else r * 0.45
             a = -math.pi / 2 + i * math.pi / 5
             pts.append((x + math.cos(a) * rad, y + math.sin(a) * rad))
-        pygame.draw.polygon(surf, color, pts)
+        pdraw.polygon(surf, color, pts)

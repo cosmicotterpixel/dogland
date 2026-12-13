@@ -5,6 +5,7 @@ import random
 import pygame
 
 import save
+from pastel import pdraw
 from audio import Audio
 from dogs import Dog, load_dog_types
 from effects import Effects
@@ -258,32 +259,32 @@ class Game:
         w = dog.t.sprite.get_width()
         k = 1.0 - min(0.5, max(0.0, (sh_y - dog.y + dog.z) / 260.0)) if dog.held or dog.z > 0 else 1.0
         sh = pygame.Surface((int(w * 0.8 * k) + 2, 16), pygame.SRCALPHA)
-        pygame.draw.ellipse(sh, (0, 0, 0, 70), sh.get_rect())
+        pdraw.ellipse(sh, (0, 0, 0, 70), sh.get_rect())
         s.blit(sh, sh.get_rect(center=(int(dog.x), int(sh_y) - 2)))
         img, rect = dog.render()
         # skål/boll
         fx = dog.x + dog.facing * 46
         if dog.state == "eat":
-            pygame.draw.ellipse(s, (160, 100, 60), (fx - 18, dog.y - 16, 36, 12))
-            pygame.draw.polygon(s, (225, 85, 75), [(fx - 20, dog.y - 11), (fx + 20, dog.y - 11), (fx + 14, dog.y + 2), (fx - 14, dog.y + 2)])
-            pygame.draw.ellipse(s, (190, 130, 80), (fx - 14, dog.y - 20, 28, 10))
+            pdraw.ellipse(s, (160, 100, 60), (fx - 18, dog.y - 16, 36, 12))
+            pdraw.polygon(s, (225, 85, 75), [(fx - 20, dog.y - 11), (fx + 20, dog.y - 11), (fx + 14, dog.y + 2), (fx - 14, dog.y + 2)])
+            pdraw.ellipse(s, (190, 130, 80), (fx - 14, dog.y - 20, 28, 10))
         elif dog.state == "drink":
-            pygame.draw.polygon(s, (90, 150, 225), [(fx - 20, dog.y - 11), (fx + 20, dog.y - 11), (fx + 14, dog.y + 2), (fx - 14, dog.y + 2)])
-            pygame.draw.ellipse(s, (150, 205, 250), (fx - 18, dog.y - 17, 36, 12))
+            pdraw.polygon(s, (90, 150, 225), [(fx - 20, dog.y - 11), (fx + 20, dog.y - 11), (fx + 14, dog.y + 2), (fx - 14, dog.y + 2)])
+            pdraw.ellipse(s, (150, 205, 250), (fx - 18, dog.y - 17, 36, 12))
         s.blit(img, rect)
         if dog.state == "play":
             bx = dog.x + dog.facing * 52
             by = dog.y - 12 - abs(math.sin(dog.t_age * 7)) * 50
-            pygame.draw.circle(s, (240, 90, 80), (bx, by), 12)
-            pygame.draw.circle(s, (255, 190, 180), (bx - 4, by - 4), 3)
-            pygame.draw.arc(s, (255, 255, 255), (bx - 9, by - 9, 18, 18), 0.6, 2.5, 2)
+            pdraw.circle(s, (240, 90, 80), (bx, by), 12)
+            pdraw.circle(s, (255, 190, 180), (bx - 4, by - 4), 3)
+            pdraw.arc(s, (255, 255, 255), (bx - 9, by - 9, 18, 18), 0.6, 2.5, 2)
         # behovsbubbla
         need = None if dog.held else dog.most_urgent()
         if need and dog.state not in ("eat", "drink"):
             bx, by = int(dog.x), rect.top - 20 + int(math.sin(self.time * 4) * 3)
-            pygame.draw.circle(s, (255, 255, 255), (bx, by), 20)
-            pygame.draw.circle(s, (200, 170, 140), (bx, by), 20, 2)
-            pygame.draw.polygon(s, (255, 255, 255), [(bx - 6, by + 16), (bx + 6, by + 16), (bx, by + 26)])
+            pdraw.circle(s, (255, 255, 255), (bx, by), 20)
+            pdraw.circle(s, (200, 170, 140), (bx, by), 20, 2)
+            pdraw.polygon(s, (255, 255, 255), [(bx - 6, by + 16), (bx + 6, by + 16), (bx, by + 26)])
             draw_icon(s, {"food": "food", "water": "water", "sleep": "sleep"}[need], bx, by, 20)
 
     def draw_label(self, s, dog):
@@ -294,16 +295,16 @@ class Game:
         box.midbottom = (int(dog.x), max(60, r.top - 8))
         box.clamp_ip(pygame.Rect(176, 0, 1100, 640))
         tmp = pygame.Surface(box.size, pygame.SRCALPHA)
-        pygame.draw.rect(tmp, (255, 252, 240, 235), tmp.get_rect(), border_radius=10)
-        pygame.draw.rect(tmp, (190, 150, 110), tmp.get_rect(), 2, border_radius=10)
+        pdraw.rect(tmp, (255, 252, 240, 235), tmp.get_rect(), border_radius=10)
+        pdraw.rect(tmp, (190, 150, 110), tmp.get_rect(), 2, border_radius=10)
         s.blit(tmp, box)
         s.blit(name, name.get_rect(midtop=(box.centerx, box.y + 5)))
         cols = {"hunger": (230, 120, 70), "thirst": (80, 160, 240), "happy": (240, 80, 120), "energy": (240, 200, 60)}
         x = box.x + 10
         bw = (box.w - 20 - 3 * 4) // 4
         for key, c in cols.items():
-            pygame.draw.rect(s, (225, 215, 200), (x, box.bottom - 16, bw, 8), border_radius=4)
-            pygame.draw.rect(s, c, (x, box.bottom - 16, max(2, int(bw * dog.stats[key])), 8), border_radius=4)
+            pdraw.rect(s, (225, 215, 200), (x, box.bottom - 16, bw, 8), border_radius=4)
+            pdraw.rect(s, c, (x, box.bottom - 16, max(2, int(bw * dog.stats[key])), 8), border_radius=4)
             x += bw + 4
 
     def draw(self):
@@ -313,9 +314,9 @@ class Game:
         if held:
             room = self.house.room_at(self.mouse)
             if room:
-                pygame.draw.rect(s, (255, 230, 90), self.house.rooms[room], 4, border_radius=4)
+                pdraw.rect(s, (255, 230, 90), self.house.rooms[room], 4, border_radius=4)
                 if room == "sovrum" and self.house.bed_rect.collidepoint(self.mouse):
-                    pygame.draw.rect(s, (255, 255, 255), self.house.bed_rect.inflate(-20, -40).move(0, 30), 3, border_radius=10)
+                    pdraw.rect(s, (255, 255, 255), self.house.bed_rect.inflate(-20, -40).move(0, 30), 3, border_radius=10)
         for dog in sorted((d for d in self.dogs if not d.held), key=lambda d: d.y):
             self.draw_dog(s, dog)
         self.panel.draw(s, self.placed_ids(), held.t.id if held and self.drag["new"] else None)
@@ -339,8 +340,8 @@ class Game:
         text = self.big.render("Dra en hund från listan till vänster in i huset!", True, INK)
         r = text.get_rect(center=(720, 330)).inflate(40, 30)
         r.left = 236
-        pygame.draw.rect(s, (255, 252, 240), r, border_radius=16)
-        pygame.draw.rect(s, (190, 150, 110), r, 3, border_radius=16)
+        pdraw.rect(s, (255, 252, 240), r, border_radius=16)
+        pdraw.rect(s, (190, 150, 110), r, 3, border_radius=16)
         s.blit(text, text.get_rect(center=r.center))
         ax = 196 + int(math.sin(self.time * 5) * 6)
-        pygame.draw.polygon(s, (250, 170, 60), [(ax, 330), (ax + 26, 314), (ax + 26, 346)])
+        pdraw.polygon(s, (250, 170, 60), [(ax, 330), (ax + 26, 314), (ax + 26, 346)])

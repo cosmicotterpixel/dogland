@@ -3,6 +3,8 @@ import math
 
 import pygame
 
+from pastel import pastel, pdraw
+
 from effects import heart_surface
 
 TOOLS = [("pet", "Klappa", "food"), ("food", "Mata", "food"), ("water", "Vatten", "water"),
@@ -17,40 +19,40 @@ def draw_icon(s, kind, cx, cy, size=22):
     kind = "ball" if kind == "play" else kind
     if kind == "pet":      # hand
         c = (245, 200, 150)
-        pygame.draw.ellipse(s, c, (cx - 11 * u, cy - 3 * u, 22 * u, 18 * u))
+        pdraw.ellipse(s, c, (cx - 11 * u, cy - 3 * u, 22 * u, 18 * u))
         for i, x in enumerate((-10, -4, 2, 8)):
-            pygame.draw.ellipse(s, c, (cx + (x - 2) * u, cy - (14 - (i in (1, 2)) * 3) * u, 5 * u, 16 * u))
-        pygame.draw.ellipse(s, c, (cx - 16 * u, cy - 2 * u, 12 * u, 6 * u))
+            pdraw.ellipse(s, c, (cx + (x - 2) * u, cy - (14 - (i in (1, 2)) * 3) * u, 5 * u, 16 * u))
+        pdraw.ellipse(s, c, (cx - 16 * u, cy - 2 * u, 12 * u, 6 * u))
         s.blit(heart_surface(max(3, int(5 * u))), (cx + 6 * u, cy - 16 * u))
     elif kind == "food":
-        pygame.draw.ellipse(s, (160, 100, 60), (cx - 11 * u, cy - 6 * u, 22 * u, 9 * u))
-        pygame.draw.polygon(s, (225, 85, 75), [(cx - 12 * u, cy - 2 * u), (cx + 12 * u, cy - 2 * u), (cx + 8 * u, cy + 9 * u), (cx - 8 * u, cy + 9 * u)])
+        pdraw.ellipse(s, (160, 100, 60), (cx - 11 * u, cy - 6 * u, 22 * u, 9 * u))
+        pdraw.polygon(s, (225, 85, 75), [(cx - 12 * u, cy - 2 * u), (cx + 12 * u, cy - 2 * u), (cx + 8 * u, cy + 9 * u), (cx - 8 * u, cy + 9 * u)])
         for dx in (-5, 0, 5):
-            pygame.draw.circle(s, (190, 130, 80), (cx + dx * u, cy - 5 * u), 2.5 * u)
+            pdraw.circle(s, (190, 130, 80), (cx + dx * u, cy - 5 * u), 2.5 * u)
     elif kind == "water":
-        pygame.draw.polygon(s, (80, 160, 240), [(cx, cy - 12 * u), (cx + 8 * u, cy + 2 * u), (cx - 8 * u, cy + 2 * u)])
-        pygame.draw.circle(s, (80, 160, 240), (cx, cy + 3 * u), 8 * u)
-        pygame.draw.circle(s, (200, 230, 255), (cx - 3 * u, cy + 1 * u), 2.5 * u)
+        pdraw.polygon(s, (80, 160, 240), [(cx, cy - 12 * u), (cx + 8 * u, cy + 2 * u), (cx - 8 * u, cy + 2 * u)])
+        pdraw.circle(s, (80, 160, 240), (cx, cy + 3 * u), 8 * u)
+        pdraw.circle(s, (200, 230, 255), (cx - 3 * u, cy + 1 * u), 2.5 * u)
     elif kind == "ball":
-        pygame.draw.circle(s, (240, 90, 80), (cx, cy), 11 * u)
-        pygame.draw.arc(s, (255, 255, 255), (cx - 8 * u, cy - 8 * u, 16 * u, 16 * u), 0.6, 2.5, max(1, int(2 * u)))
-        pygame.draw.circle(s, (255, 190, 180), (cx - 4 * u, cy - 4 * u), 2.5 * u)
+        pdraw.circle(s, (240, 90, 80), (cx, cy), 11 * u)
+        pdraw.arc(s, (255, 255, 255), (cx - 8 * u, cy - 8 * u, 16 * u, 16 * u), 0.6, 2.5, max(1, int(2 * u)))
+        pdraw.circle(s, (255, 190, 180), (cx - 4 * u, cy - 4 * u), 2.5 * u)
     elif kind == "sleep":
-        pygame.draw.circle(s, (250, 215, 90), (cx - 2 * u, cy), 10 * u)
+        pdraw.circle(s, (250, 215, 90), (cx - 2 * u, cy), 10 * u)
         f = pygame.font.Font(None, max(10, int(20 * u)))
-        t = f.render("z", True, (120, 110, 190))
+        t = f.render("z", True, pastel((120, 110, 190)))
         s.blit(t, (cx + 4 * u, cy - 10 * u))
     elif kind == "sound":
-        pygame.draw.polygon(s, INK, [(cx - 10 * u, cy - 4 * u), (cx - 4 * u, cy - 4 * u), (cx + 3 * u, cy - 10 * u), (cx + 3 * u, cy + 10 * u), (cx - 4 * u, cy + 4 * u), (cx - 10 * u, cy + 4 * u)])
+        pdraw.polygon(s, INK, [(cx - 10 * u, cy - 4 * u), (cx - 4 * u, cy - 4 * u), (cx + 3 * u, cy - 10 * u), (cx + 3 * u, cy + 10 * u), (cx - 4 * u, cy + 4 * u), (cx - 10 * u, cy + 4 * u)])
         for r in (6, 10):
-            pygame.draw.arc(s, INK, (cx - r * u + 4 * u, cy - r * u, 2 * r * u, 2 * r * u), -0.8, 0.8, 2)
+            pdraw.arc(s, INK, (cx - r * u + 4 * u, cy - r * u, 2 * r * u, 2 * r * u), -0.8, 0.8, 2)
     elif kind == "mute":
         draw_icon(s, "sound", cx, cy, size)
-        pygame.draw.line(s, (220, 60, 60), (cx - 11 * u, cy + 11 * u), (cx + 12 * u, cy - 11 * u), 3)
+        pdraw.line(s, (220, 60, 60), (cx - 11 * u, cy + 11 * u), (cx + 12 * u, cy - 11 * u), 3)
 
 
 def rr(s, color, rect, r=8, w=0):
-    pygame.draw.rect(s, color, rect, w, border_radius=r)
+    pdraw.rect(s, color, rect, w, border_radius=r)
 
 
 class Toolbar:
@@ -74,8 +76,8 @@ class Toolbar:
         return None
 
     def draw(self, s, tool, muted, hover):
-        pygame.draw.rect(s, (120, 82, 55), self.rect)
-        pygame.draw.rect(s, (150, 105, 70), (0, 640, 1280, 5))
+        pdraw.rect(s, (120, 82, 55), self.rect)
+        pdraw.rect(s, (150, 105, 70), (0, 640, 1280, 5))
         for i, key in enumerate(TOOL_ORDER):
             r = self.buttons[key]
             sel = key == tool
@@ -91,7 +93,7 @@ class Toolbar:
         if hover == "mute":
             rr(s, (255, 255, 255), self.mute_rect, 12, 3)
         draw_icon(s, "mute" if muted else "sound", self.mute_rect.centerx, self.mute_rect.centery, 22)
-        hint = self.small.render("Dra hundarna in i huset  -  M = ljud av/på", True, (255, 240, 220))
+        hint = self.small.render("Dra hundarna in i huset  -  M = ljud av/på", True, INK)
         s.blit(hint, (820, 672))
 
 
@@ -124,8 +126,8 @@ class DogPanel:
         return None
 
     def draw(self, s, placed_ids, dragging_id=None):
-        pygame.draw.rect(s, (240, 222, 190), self.rect)
-        pygame.draw.line(s, (150, 105, 70), (172, 0), (172, 640), 4)
+        pdraw.rect(s, (240, 222, 190), self.rect)
+        pdraw.line(s, (150, 105, 70), (172, 0), (172, 640), 4)
         t = self.title.render("Hundar", True, INK)
         s.blit(t, t.get_rect(center=(86, 28)))
         clip = s.get_clip()
@@ -145,7 +147,7 @@ class DogPanel:
             lbl = self.font.render(dt.name, True, INK)
             s.blit(lbl, lbl.get_rect(center=(r.centerx, r.bottom - 22)))
             if inside:
-                sub = self.small.render("i huset", True, (120, 100, 80))
+                sub = self.small.render("i huset", True, pastel((120, 100, 80)))
                 s.blit(sub, sub.get_rect(center=(r.centerx, r.bottom - 8)))
         s.set_clip(clip)
         if self.max_scroll() > 0:

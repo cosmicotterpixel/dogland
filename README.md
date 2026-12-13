@@ -5,7 +5,7 @@ Badrum, Kök, Vardagsrum och Trädgård). Dra in hundarna i huset och ta hand om
 klappa, mata, ge vatten, leka och låt dem sova. Spelet är gjort i Python med pygame-ce
 och sparar automatiskt hur du lämnade huset.
 
-Alla hundar är ritade av Juni – hus, möbler, ljud och musik görs i kod.
+Alla hundar är ritade av Juni (de visas precis som de är ritade) – hus, möbler, ljud och musik görs i kod, i mjuka pastellfärger (`pastel.py`).
 
 ## Installera
 

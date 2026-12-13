@@ -1,6 +1,8 @@
 """Huset: sex rum som ritas i kod. Allt statiskt ritas en gång till en bakgrundsbild."""
 import pygame
 
+from pastel import AMOUNT
+
 HOUSE = pygame.Rect(184, 34, 1086, 596)
 LAYOUT = [["sovrum", "lekrum", "badrum"], ["kok", "vardagsrum", "tradgard"]]
 TITLES = {"sovrum": "Sovrum", "lekrum": "Lekrum", "badrum": "Badrum",
@@ -69,13 +71,16 @@ class House:
         for name, rect in self.rooms.items():
             room = pygame.Surface(rect.size)
             drawers[name](room)
-            tag = font.render(TITLES[name], True, (70, 50, 40))
+            tag = font.render(TITLES[name], True, (30, 15, 10))
             tr = tag.get_rect(topleft=(10, 8)).inflate(16, 6)
             tmp = pygame.Surface(tr.size, pygame.SRCALPHA)
             rr(tmp, (255, 255, 255, 200), tmp.get_rect(), 8)
             room.blit(tmp, tr)
             room.blit(tag, tag.get_rect(center=tr.center))
             surf.blit(room, rect)
+        veil = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        veil.fill((255, 255, 255, int(255 * AMOUNT)))
+        surf.blit(veil, (0, 0))       # pastell: blanda mot vitt
         return surf
 
     # gemensamt: vägg + golv
