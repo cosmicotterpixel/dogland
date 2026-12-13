@@ -325,13 +325,12 @@ class Dog:
             if int(self.t_age * 4) != int((self.t_age - dt) * 4):
                 if st == "eat":
                     game.fx.crumbs(self.x + self.facing * 42, self.y - 12, 2)
-                    game.audio.play_eat()
+                    game.audio.play_loop("eat")
                 else:
                     game.fx.drops(self.x + self.facing * 42, self.y - 14, 2)
-                    game.audio.play("slurp")
+                    game.audio.play_loop("drink")
             if self.timer <= 0:
-                if st == "eat":
-                    game.audio.stop_eat()
+                game.audio.stop_loop("eat" if st == "eat" else "drink")
                 s["hunger" if st == "eat" else "thirst"] = min(1.0, s["hunger" if st == "eat" else "thirst"] + 0.5)
                 self.finish_happy(game)
         elif st == "play":

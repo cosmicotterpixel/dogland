@@ -24,17 +24,20 @@ def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
 
-    # 0. ätljud: filen finns och Audio klarar både med och utan fil
-    assert os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds", "crunch.wav"))
+    # 0. ät-/dricksljud: filerna finns och Audio klarar både med och utan fil
+    sdir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
+    assert os.path.exists(os.path.join(sdir, "crunch.wav")) and os.path.exists(os.path.join(sdir, "drinking.wav"))
     import audio
     a = audio.Audio()
-    assert a.ok and a.eat_sound is not None and a.eat_sound.get_length() > 0.5
-    a.play_eat(); a.play_eat(); a.stop_eat()
-    audio.EAT_FILE = os.path.join(tmp, "finns_inte.wav")
+    assert a.ok and set(a.file_sounds) == {"eat", "drink"} and a.file_sounds["drink"].get_length() > 0.5
+    for kind in ("eat", "drink"):
+        a.play_loop(kind); a.play_loop(kind); a.stop_loop(kind)
+    audio.SOUND_DIR = os.path.join(tmp, "finns_inte")
     b = audio.Audio()
-    assert b.ok and b.eat_sound is None and "crunch0" in b.sounds
-    b.play_eat()
-    audio.EAT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds", "crunch.wav")
+    assert b.ok and not b.file_sounds and "crunch0" in b.sounds and "drink0" in b.sounds
+    for kind in ("eat", "drink"):
+        b.play_loop(kind); b.play_loop(kind); b.stop_loop(kind)
+    audio.SOUND_DIR = sdir
 
     # 1. bakgrundsborttagning: vit bakgrund blir genomskinlig, hunden består, vitt "öga" inne i hunden består
     img = pygame.Surface((200, 160))

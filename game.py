@@ -137,7 +137,7 @@ class Game:
             dog.start("eat", 2.4)
             self.audio.play("pop")
         elif tool == "water":
-            dog.start("drink", 2.2)
+            dog.start("drink", 3.0)
             self.audio.play("pop")
         elif tool == "play":
             dog.start("play", 3.4)

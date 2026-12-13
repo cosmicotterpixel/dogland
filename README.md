@@ -73,6 +73,6 @@ Så fungerar det:
 - `dogs.py` – inläsning av sprites + hundarnas beteende
 - `house.py` – huset och rummen (ritas i kod)
 - `ui.py`, `effects.py` – verktygsfält/hundlista, hjärtan och andra effekter
-- `audio.py` – syntetiserad musik och ljud. Ätljudet är `assets/sounds/crunch.wav` (byt ut filen för ett annat ljud; saknas den används ett syntetiskt krasljud)
+- `audio.py` – syntetiserad musik och ljud. Ät- och dricksljuden är `assets/sounds/crunch.wav` och `assets/sounds/drinking.wav` (byt ut filerna för andra ljud; saknas de används syntetiska ljud). Format: WAV/OGG, inte .caf
 - `smoke_test.py` – snabbtest utan fönster: `python smoke_test.py`
 - `tools/screenshots.py` – tar skärmdumpar utan fönster

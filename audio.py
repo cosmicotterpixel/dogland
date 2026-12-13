@@ -8,7 +8,9 @@ import threading
 import pygame
 
 RATE = 22050
-EAT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds", "crunch.wav")
+SOUND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
+# riktiga ljudfiler för långvariga ljud; saknas filen används ett syntetiskt ljud (reserv)
+LOOP_FILES = {"eat": "crunch.wav", "drink": "drinking.wav"}
 
 
 def _env(i, n, attack=0.01, release=0.4):
@@ -111,12 +113,22 @@ class Audio:
                 return tone(0.16, lambda t: base * (1.25 - 0.55 * t), 0.5, "tri", 0.004, 0.7, harm=0.5)
             self._sound("bark%d" % k, seq([bark(), bark()], 0.07), 0.7)
         self._sound("pet", seq([tone(0.12, lambda t: 700 + 500 * t, 0.35), tone(0.16, lambda t: 900 + 400 * t, 0.3)], 0.02), 0.7)
-        self.eat_sound = None       # riktigt ätljud om assets/sounds/crunch.wav finns, annars syntetiskt
-        try:
-            self.eat_sound = pygame.mixer.Sound(EAT_FILE)
-            self.eat_sound.set_volume(0.9)
-        except (pygame.error, FileNotFoundError, OSError):
-            pass
+        self.file_sounds = {}
+        for kind, fname in LOOP_FILES.items():
+            try:
+                snd = pygame.mixer.Sound(os.path.join(SOUND_DIR, fname))
+                snd.set_volume(0.9)
+                self.file_sounds[kind] = snd
+            except (pygame.error, FileNotFoundError, OSError):
+                pass
+        for k in range(3):      # syntetiskt dricksljud: några bubbliga klunkar
+            parts, offs, t0 = [], [], 0.0
+            for _ in range(random.randint(3, 4)):
+                f0 = random.uniform(250, 420)
+                parts.append(tone(0.09, lambda x, f0=f0: f0 + 500 * x, 0.3, "sine", 0.005, 0.6))
+                offs.append(t0)
+                t0 += random.uniform(0.09, 0.14)
+            self._sound("drink%d" % k, mix(*parts, offsets=offs), 0.7)
         for k in range(3):      # krasande torrfoder: flera snabba, spröda knastringar
             parts, offs, t0 = [], [], 0.0
             for _ in range(random.randint(3, 5)):
@@ -174,19 +186,22 @@ class Audio:
         if snd:
             snd.play()
 
-    def play_eat(self):
-        """Anropas ofta medan en hund äter: spelar ljudfilen och upprepar den när den tagit slut."""
+    def play_loop(self, kind):
+        """Anropas ofta medan en hund äter ("eat") eller dricker ("drink"): spelar ljudfilen och
+        startar om den när den tagit slut, utan att stapla. Syntetiskt ljud om filen saknas."""
         if not self.ok or self.muted:
             return
-        if self.eat_sound is not None:
-            if self.eat_sound.get_num_channels() == 0:
-                self.eat_sound.play()
-        else:
-            self.play("crunch", random.randrange(3))
+        snd = self.file_sounds.get(kind)
+        if snd is not None:
+            if snd.get_num_channels() == 0:
+                snd.play()
+        elif not any(s.get_num_channels() for k, s in self.sounds.items() if k.startswith(kind) or k.startswith("crunch" if kind == "eat" else kind)):
+            self.play("crunch" if kind == "eat" else "drink", random.randrange(3))
 
-    def stop_eat(self):
-        if self.ok and self.eat_sound is not None:
-            self.eat_sound.fadeout(150)
+    def stop_loop(self, kind):
+        snd = self.file_sounds.get(kind)
+        if self.ok and snd is not None:
+            snd.fadeout(250)
 
     def toggle_mute(self):
         self.muted = not self.muted
