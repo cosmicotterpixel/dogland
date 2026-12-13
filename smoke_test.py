@@ -125,48 +125,35 @@ def main():
         chats += any(dg.state == "chat" for dg in g.dogs)
         g.draw()
     assert said & {"Bark", "Woof"} and chats, (said, chats)
-    # ledsen efter en minut utan klapp (med och utan ledsen sprite), glad igen när man klappar
+    # klapp ger glad reaktion som vanligt (ingen klapp-ledsenhet finns längre)
     for dg in g.dogs:
         dg.state, dg.partner, dg.timer = "idle", None, 99
-        dg.unpetted, dg.sad = dogs.SAD_AFTER - 0.1, False
-    for _ in range(30):
-        g.update(1 / 60)
-        g.draw()
-    assert all(dg.sad for dg in g.dogs), "borde vara ledsna"
-    for dg in g.dogs:
-        dg.render()
-        g.interact(dg, "food")
-        assert dg.sad, "mat ska inte göra hunden glad"
-        dg.state = "idle"
-    for dg in g.dogs:
+        assert not hasattr(dg, "unpetted") and not hasattr(dg, "sad")
         g.tool = "pet"
         g.interact(dg)
-        assert not dg.sad and dg.unpetted == 0.0 and dg.state == "happy"
+        assert dg.state == "happy"
     for _ in range(120):
         g.update(1 / 60)
         g.draw()
-    assert not any(dg.sad for dg in g.dogs)
     g.social_t = 99
 
-    # ensam i ett rum -> ensam och ledsen; sällskap -> glad igen. Skilt från klapp-ledsenhet.
+    # ensam i ett rum -> ensam och ledsen; sällskap -> glad igen; klapp hjälper inte
     lone = g.dogs[0]
     lone.room, lone.x, lone.y, lone.state, lone.timer = "kok", 400, 520, "idle", 99
-    lone.alone_t, lone.sad, lone.unpetted = dogs.ALONE_AFTER - 0.1, True, 0.0
+    lone.alone_t = dogs.ALONE_AFTER - 0.1
     for _ in range(30):
         g.update(1 / 60)
         g.draw()
-    assert lone.lonely and lone.sad and not any(x.lonely for x in g.dogs[1:])
+    assert lone.lonely and not any(x.lonely for x in g.dogs[1:])
     g.tool = "pet"
     g.interact(lone)
-    assert not lone.sad and lone.lonely, "klapp löser inte ensamheten"
-    lone.sad = True
+    assert lone.lonely, "klapp löser inte ensamheten"
     lone.state, lone.timer = "idle", 99
     other = g.dogs[1]
     other.room, other.x, other.y = "kok", 600, 520        # sällskap
     for _ in range(10):
         g.update(1 / 60)
-    assert not lone.lonely and lone.sad and lone.state == "happy" and lone.alone_t == 0.0
-    lone.sad = False
+    assert not lone.lonely and lone.state == "happy" and lone.alone_t == 0.0
     for _ in range(120):
         g.update(1 / 60)
         g.draw()
@@ -199,6 +186,14 @@ def main():
     for _ in range(60):
         g2.update(1 / 60)
         g2.draw()
+    # gammal sparfil med klapp-fält (unpetted) ska laddas utan krasch
+    import json
+    old = {"version": 1, "dogs": [{"id": "pelle", "room": "kok", "x": 500, "y": 520, "unpetted": 99.0, "stats": {}}]}
+    with open(save.save_path(), "w") as f:
+        json.dump(old, f)
+    g3 = Game(screen, dog_dir=d)
+    assert len(g3.dogs) == 1 and not g3.dogs[0].lonely
+    g3.update(1 / 60)
     # trasig sparfil får inte krascha
     with open(save.save_path(), "w") as f:
         f.write("{trasig")

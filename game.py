@@ -60,11 +60,6 @@ class Game:
                 dog.state, dog.on_bed = "sleep", bool(d.get("on_bed"))
             dog.in_tub = bool(d.get("in_tub")) and room == "badrum"
             try:
-                dog.unpetted = max(0.0, float(d.get("unpetted", 0.0)))
-            except (TypeError, ValueError):
-                pass
-            dog.sad = dog.unpetted >= dogs_mod.SAD_AFTER
-            try:
                 dog.alone_t = max(0.0, float(d.get("alone", 0.0)))
             except (TypeError, ValueError):
                 pass
@@ -76,7 +71,7 @@ class Game:
             {"id": d.t.id, "room": d.room, "x": round(d.x, 1), "y": round(d.y, 1),
              "stats": {k: round(v, 3) for k, v in d.stats.items()},
              "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub,
-             "unpetted": round(d.unpetted, 1), "alone": round(d.alone_t, 1)}
+             "alone": round(d.alone_t, 1)}
             for d in self.dogs if not d.held]}
         return save.write(data)
 
@@ -149,14 +144,9 @@ class Game:
         if dog.state == "sleep":
             dog.wake()
         if tool == "pet":
-            was_sad = dog.sad
-            dog.sad, dog.unpetted = False, 0.0
-            s["happy"] = min(1.0, s["happy"] + (0.3 if was_sad else 0.12))
-            dog.start("happy", 1.8 if was_sad else 1.3, hops=3 if was_sad else 1)
-            self.fx.hearts(cx, top, 8 if was_sad else 4)
-            if was_sad:                                 # glad igen!
-                self.fx.stars(cx, top + 30, 8)
-                self.audio.play("happy")
+            s["happy"] = min(1.0, s["happy"] + 0.12)
+            dog.start("happy", 1.3, hops=1)
+            self.fx.hearts(cx, top, 4)
             self.audio.play("pet")
             if random.random() < 0.5:
                 self.audio.play("bark", dog.t.bark_variant)

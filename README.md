@@ -37,8 +37,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
 - **Välj verktyg** längst ner (eller tryck `1`–`5`) och **klicka på en hund**:
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
 - Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.
-- En hund som inte klappats på en minut blir ledsen (ledsen pose, eller en regnmoln om hunden saknar ledsen bild). Klappa den så blir den glad igen och minuten börjar om.
-- En hund som varit ensam i sitt rum i en minut blir ensam och ledsen och visar en tankebubbla med en annan hund i. Kommer en annan hund till rummet blir den glad igen. Det här är skilt från klapp-ledsenheten: klapp hjälper inte mot ensamhet och sällskap hjälper inte mot att inte ha blivit klappad (en hund kan vara båda).
+- En hund som varit ensam i sitt rum i en minut blir ensam och ledsen och visar en tankebubbla med en annan hund i (ledsen pose, eller ett regnmoln om hunden saknar ledsen bild). Kommer en annan hund till rummet blir den glad igen. Att klappa hjälper inte mot ensamhet.
 - Håll musen över en hund för att se namn och hur mätarna mår
   (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
 - `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.
@@ -63,7 +62,7 @@ Så fungerar det:
   eller `Nisse_holding.png`. Den visas när man drar hunden. Saknas den används vanliga bilden.
   Är de två bilderna lika stora beskärs de likadant så att posen inte hoppar.
 - **Ledsen pose**: lägg en bild vars namn innehåller `sad` (eller `ledsen`), t.ex. `Sad_Nisse.png` eller
-  `Sad_Nisse.jpeg`. Den visas när hunden inte klappats på 60 sekunder. Har bilden vit/enfärgad bakgrund tas den bort
+  `Sad_Nisse.jpeg`. Den visas när hunden är ensam och ledsen (ensam i rummet i 60 sekunder). Har bilden vit/enfärgad bakgrund tas den bort
   som vanligt. Saknas den visas ett litet regnmoln över hunden i stället.
 - **Sovpose**: lägg en bild vars namn innehåller `sleeping` (eller `sleep`, `sover`), t.ex.
   `Sleeping_Nisse.png`. Rita hunden *stående* – spelet roterar den 90° så att hunden ligger ner när den

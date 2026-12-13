@@ -19,7 +19,6 @@ HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "hand"}
 SLEEP_WORDS = {"sleeping", "sleep", "sover", "sovande", "sova"}
 SAD_WORDS = {"sad", "ledsen", "ledsna", "ledsam"}
 ALONE_AFTER = 60.0           # sekunder ensam i ett rum innan hunden blir ensam och ledsen
-SAD_AFTER = 60.0             # sekunder utan klapp innan hunden blir ledsen
 SPRITE_BOX = (170, 150)      # hundens storlek i huset (max bredd, max höjd)
 THUMB_BOX = (96, 78)         # storlek i hundlistan
 WORK_MAX = 640               # bilder förminskas till max så här många pixlar före bakgrundsborttagning
@@ -254,10 +253,8 @@ class Dog:
         self.zzz_t = 0.0
         self.on_bed = False
         self.in_tub = False
-        self.unpetted = 0.0      # sekunder sedan hunden klappades
-        self.sad = False         # ledsen för att den inte blivit klappad
         self.alone_t = 0.0       # sekunder ensam i sitt rum
-        self.lonely = False      # ensam och ledsen (skilt från sad)
+        self.lonely = False      # ensam och ledsen
         self.partner = None      # samtalspartner (andra hunden) när hundarna möts och pratar
         self.word, self.say, self.chat_t = "", "", 0.0
         self.windows = []        # tider (sek) då hunden säger sitt ord i samtalet
@@ -266,7 +263,7 @@ class Dog:
 
     @property
     def is_sad(self):
-        return self.sad or self.lonely
+        return self.lonely
 
     # --- interaktioner (returnerar inget; effekter går via game)
     def end_chat(self):
@@ -296,12 +293,6 @@ class Dog:
             self.say = ""
         s = self.stats
         slp = self.state == "sleep"
-        if not slp:                                    # blir ledsen om den inte klappas på en minut
-            self.unpetted += dt
-            if not self.sad and self.unpetted >= SAD_AFTER:
-                self.sad = True
-                s["happy"] = min(s["happy"], 0.3)
-                game.audio.play("whine")
         s["hunger"] = max(0.0, s["hunger"] - 0.004 * dt)
         s["thirst"] = max(0.0, s["thirst"] - 0.005 * dt)
         s["energy"] = min(1.0, s["energy"] + 0.05 * dt) if slp else max(0.0, s["energy"] - 0.003 * dt)
