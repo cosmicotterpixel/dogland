@@ -33,10 +33,11 @@ class House:
         self.bed_rect = pygame.Rect(so.x + 150, so.y + self.floor_y - 110, 200, 150)
         self.bed_feet_y = so.y + self.floor_y - 22
         bd = self.rooms["badrum"]
-        self.tub_rect = pygame.Rect(bd.x + 100, bd.y + self.floor_y - 70, 210, 110)
-        tub_top = bd.y + self.floor_y - 54                       # badkarets övre kant
-        self.tub_front = pygame.Rect(bd.x + 100, tub_top, 210, 90)   # ritas framför hunden i badkaret
-        self.tub_feet_y = tub_top + 36                           # fötterna ligger under kanten
+        self.tub_water = pygame.Rect(bd.x + 110, bd.y + self.floor_y - 102, 190, 54)   # träffyta: blå vattenytan
+        self.tub_rect = self.tub_water
+        self.tub_front = pygame.Rect(bd.x + 96, bd.y + self.floor_y - 50, 218, 56)    # framväggen, ritas över hunden
+        self.tub_feet_y = bd.y + self.floor_y - 52                                    # fötterna i vattnet
+        self.tub_depth = 44                                                           # så mycket av hunden är under vattnet
         self.bg = self._render()
 
     # ---------------------------------------------------------------- geometri
@@ -178,21 +179,27 @@ class House:
         # handduk
         pygame.draw.line(s, (140, 140, 150), (20, 140), (100, 140), 4)
         rr(s, (240, 130, 150), (40, 138, 32, 46), 4)
-        # badkar
-        rr(s, (255, 255, 255), (100, fy - 54, 210, 56), 22)
-        pygame.draw.rect(s, (255, 255, 255), (100, fy - 54, 210, 14))
-        rr(s, (170, 215, 245), (110, fy - 46, 190, 14), 6)
-        for x, y, r in [(130, fy - 54, 12), (150, fy - 60, 9), (240, fy - 56, 13), (270, fy - 62, 8), (200, fy - 52, 10)]:
+        # badkar: sett lite uppifrån – bakre kant, blå vattenyta, framvägg (ritas framför en hund som badar)
+        rr(s, (255, 255, 255), (96, fy - 112, 218, 116), 22)                  # kar (bakre kant syns överst)
+        rr(s, (236, 244, 250), (96, fy - 112, 218, 116), 22, 3)
+        rr(s, (120, 185, 240), (110, fy - 102, 190, 54), 14)                  # VATTENYTAN (släpp hunden här)
+        rr(s, (170, 215, 250), (110, fy - 102, 190, 54), 14, 3)
+        for x in (150, 205, 262):                                             # små vågor
+            pygame.draw.arc(s, (190, 225, 252), (x, fy - 78, 26, 10), 3.4, 6.0, 2)
+        rr(s, (255, 255, 255), (96, fy - 50, 218, 52), 14)                    # framvägg
+        pygame.draw.rect(s, (255, 255, 255), (96, fy - 50, 218, 14))
+        pygame.draw.line(s, (214, 226, 236), (96, fy - 50), (314, fy - 50), 3)
+        for x in (112, 282):
+            rr(s, (210, 210, 220), (x, fy, 14, 10), 3)
+        for x, y, r in [(118, fy - 100, 9), (136, fy - 104, 7), (286, fy - 98, 10), (270, fy - 104, 7)]:   # skum
             pygame.draw.circle(s, (255, 255, 255), (x, y), r)
             pygame.draw.circle(s, (170, 215, 255), (x, y), r, 2)
-        for x in (120, 280):
-            rr(s, (210, 210, 220), (x, fy, 14, 10), 3)
-        pygame.draw.rect(s, (190, 190, 200), (290, fy - 100, 8, 46))
-        pygame.draw.rect(s, (190, 190, 200), (270, fy - 104, 28, 8), border_radius=3)
-        # badanka
-        pygame.draw.ellipse(s, (255, 220, 70), (232, fy - 78, 24, 18))
-        pygame.draw.circle(s, (255, 220, 70), (250, fy - 82), 8)
-        pygame.draw.polygon(s, (240, 140, 50), [(256, fy - 82), (265, fy - 80), (256, fy - 78)])
+        pygame.draw.rect(s, (190, 190, 200), (292, fy - 152, 8, 44))          # kran
+        pygame.draw.rect(s, (190, 190, 200), (272, fy - 156, 28, 8), border_radius=3)
+        # badanka på karets kant
+        pygame.draw.ellipse(s, (255, 220, 70), (250, fy - 124, 26, 16))
+        pygame.draw.circle(s, (255, 220, 70), (272, fy - 128), 8)
+        pygame.draw.polygon(s, (240, 140, 50), [(278, fy - 128), (287, fy - 126), (278, fy - 123)])
 
     def _kok(self, s):
         fy, W = self.floor_y, self.rw

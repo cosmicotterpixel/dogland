@@ -33,7 +33,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
 
 - **Dra en hund från listan till vänster** och släpp den i ett rum.
 - **Dra hundar** mellan rummen. Släpp dem på listan för att ta bort dem ur huset.
-  Släpp en hund på sängen så somnar den. Släpp den i badkaret så badar den (bara huvudet syns); lyfter du ut den droppar den vatten en stund.
+  Släpp en hund på sängen så somnar den. Släpp den på det blå vattnet i badkaret så sitter den i vattnet (kroppen under ytan); lyfter du ut den droppar den vatten en stund.
 - **Välj verktyg** längst ner (eller tryck `1`–`5`) och **klicka på en hund**:
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
 - Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.

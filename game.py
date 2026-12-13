@@ -5,7 +5,7 @@ import random
 import pygame
 
 import save
-from pastel import pdraw
+from pastel import pastel, pdraw
 from audio import Audio
 from dogs import Dog, load_dog_types
 from effects import Effects
@@ -95,8 +95,8 @@ class Game:
             ground = h.bed_feet_y
         in_tub = room == "badrum" and h.tub_rect.collidepoint(mouse)
         if in_tub:
-            tx0, tx1 = h.tub_front.x + 70, h.tub_front.right - 70
-            dog.x = min(tx1, max(tx0, dog.x))
+            c = max(0, (h.tub_water.w - dog.t.sprite.get_width()) // 2) + 14
+            dog.x = min(h.tub_water.centerx + c, max(h.tub_water.centerx - c, dog.x))
             ground = h.tub_feet_y
         dog.in_tub = in_tub
         dog.z = max(0.0, ground - dog.y) if dog.y < ground else 0.0
@@ -111,7 +111,7 @@ class Game:
         else:
             dog.on_bed = False
         if in_tub:
-            self.fx.bubbles(dog.x, h.tub_front.y, 10)
+            self.fx.bubbles(dog.x, h.tub_water.centery, 10)
             self.audio.play("splash")
             dog.wet = 0.0
             dog.stats["happy"] = min(1.0, dog.stats["happy"] + 0.1)
@@ -334,6 +334,20 @@ class Game:
             pdraw.polygon(s, (255, 255, 255), [(bx - 6, by + 16), (bx + 6, by + 16), (bx, by + 26)])
             draw_icon(s, {"food": "food", "water": "water", "sleep": "sleep"}[need], bx, by, 20)
 
+    def draw_tub_front(self, s, dog):
+        h = self.house
+        wl = int(dog.y - h.tub_depth)                     # vattenlinjen på hunden
+        w = h.tub_water
+        hw = dog.t.sprite.get_width() // 2 + 6
+        x0, x1 = max(w.x, int(dog.x) - hw), min(w.right, int(dog.x) + hw)
+        water = pygame.Rect(x0, wl, x1 - x0, h.tub_front.y - wl)
+        veil = pygame.Surface(water.size, pygame.SRCALPHA)
+        veil.fill(pastel((110, 175, 235)) + (150,))
+        s.blit(veil, water)
+        pygame.draw.line(s, (235, 248, 255), (x0, wl), (x1, wl), 3)    # vattenlinjen
+        f = h.tub_front
+        s.blit(h.bg, f, f)
+
     def draw_speech(self, s, dog, rect, text):
         t = self.big.render(text, True, INK)
         b = t.get_rect().inflate(28, 18)
@@ -376,9 +390,8 @@ class Game:
                     pdraw.rect(s, (255, 255, 255), self.house.bed_rect.inflate(-20, -40).move(0, 30), 3, border_radius=10)
         for dog in sorted((d for d in self.dogs if not d.held), key=lambda d: d.y):
             self.draw_dog(s, dog)
-            if dog.in_tub:      # badkarskanten framför hunden: kroppen syns inte
-                f = self.house.tub_front
-                s.blit(self.house.bg, f, f)
+            if dog.in_tub:      # kroppen nedsänkt: vattnet och karets framvägg ritas över hunden
+                self.draw_tub_front(s, dog)
         self.panel.draw(s, self.placed_ids(), held.t.id if held and self.drag["new"] else None)
         self.toolbar.draw(s, self.tool, self.audio.muted, self.toolbar.hit(self.mouse))
         if not self.dogs and not held:
