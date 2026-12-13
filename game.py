@@ -64,6 +64,11 @@ class Game:
             except (TypeError, ValueError):
                 pass
             dog.sad = dog.unpetted >= dogs_mod.SAD_AFTER
+            try:
+                dog.alone_t = max(0.0, float(d.get("alone", 0.0)))
+            except (TypeError, ValueError):
+                pass
+            dog.lonely = dog.alone_t >= dogs_mod.ALONE_AFTER
             self.dogs.append(dog)
 
     def save(self):
@@ -71,7 +76,7 @@ class Game:
             {"id": d.t.id, "room": d.room, "x": round(d.x, 1), "y": round(d.y, 1),
              "stats": {k: round(v, 3) for k, v in d.stats.items()},
              "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub,
-             "unpetted": round(d.unpetted, 1)}
+             "unpetted": round(d.unpetted, 1), "alone": round(d.alone_t, 1)}
             for d in self.dogs if not d.held]}
         return save.write(data)
 
@@ -260,7 +265,7 @@ class Game:
 
     # ------------------------------------------------------------ hundar som pratar
     def free_for_chat(self, d):
-        return (d.state in ("idle", "walk") and not d.sad and not d.held and not d.in_tub and not d.on_bed
+        return (d.state in ("idle", "walk") and not d.is_sad and not d.held and not d.in_tub and not d.on_bed
                 and d.partner is None and d.z <= 0)
 
     def start_social(self):
@@ -285,6 +290,35 @@ class Game:
         for d in (a, b):
             d.state, d.chat_t, d.say = "chat", 0.0, ""
 
+    def update_loneliness(self, dt):
+        """Ensam i ett rum i en minut -> ensam och ledsen. Sällskap i rummet -> glad igen."""
+        count = {}
+        for d in self.dogs:
+            if not d.held:
+                count[d.room] = count.get(d.room, 0) + 1
+        for d in self.dogs:
+            if d.held:
+                continue
+            if count[d.room] >= 2:
+                d.alone_t = 0.0
+                if d.lonely and d.state in ("idle", "walk", "meet", "wait", "chat"):
+                    d.lonely = False
+                    self.cheer(d)
+            elif d.state != "sleep":
+                d.alone_t += dt
+                if not d.lonely and d.alone_t >= dogs_mod.ALONE_AFTER:
+                    d.lonely = True
+                    d.stats["happy"] = min(d.stats["happy"], 0.3)
+                    self.audio.play("whine")
+
+    def cheer(self, dog):
+        """Stor glad reaktion (efter klapp när den var ledsen, eller när den fått sällskap)."""
+        dog.stats["happy"] = min(1.0, dog.stats["happy"] + 0.3)
+        dog.start("happy", 1.8, hops=3)
+        self.fx.hearts(dog.x, dog.y - dog.t.sprite.get_height(), 8)
+        self.fx.stars(dog.x, dog.y - dog.t.sprite.get_height() + 30, 8)
+        self.audio.play("happy")
+
     # ------------------------------------------------------------ uppdatera
     def update(self, dt):
         self.time += dt
@@ -296,6 +330,7 @@ class Game:
             dog.update(dt, self)
         if self.drag and self.drag["new"]:
             self.drag["dog"].update(dt, self)
+        self.update_loneliness(dt)
         self.fx.update(dt)
         self.autosave -= dt
         if self.autosave <= 0:
@@ -336,8 +371,10 @@ class Game:
             pdraw.circle(s, (255, 190, 180), (bx - 4, by - 4), 3)
             pdraw.arc(s, (255, 255, 255), (bx - 9, by - 9, 18, 18), 0.6, 2.5, 2)
         # behovsbubbla
-        if dog.sad and dog.t.sad is None and not dog.held and dog.state in ("idle", "walk", "meet", "wait", "chat"):
+        if dog.is_sad and dog.t.sad is None and not dog.held and dog.state in ("idle", "walk", "meet", "wait", "chat"):
             self.draw_sad_cloud(s, dog, rect)           # saknas ledsen sprite: regnmoln över hunden
+        if dog.lonely and not dog.held:
+            self.draw_miss_friend(s, dog, rect)
         if dog.say:
             self.draw_speech(s, dog, rect, dog.say)
         need = None if dog.held or dog.say else dog.most_urgent()
@@ -361,6 +398,23 @@ class Game:
         pygame.draw.line(s, (235, 248, 255), (x0, wl), (x1, wl), 3)    # vattenlinjen
         f = h.tub_front
         s.blit(h.bg, f, f)
+
+    def draw_miss_friend(self, s, dog, rect):
+        """Tankebubbla med en liten hund i: 'jag saknar en kompis' (en annan hunds bild)."""
+        i = self.types.index(dog.t)
+        other = self.types[(i + 1) % len(self.types)]
+        th = other.thumb
+        k = 46 / th.get_height()
+        icon = pygame.transform.smoothscale(th, (max(1, int(th.get_width() * k)), 46))
+        b = pygame.Rect(0, 0, icon.get_width() + 26, 64)
+        bob = int(math.sin(self.time * 3) * 3)
+        b.midbottom = (int(dog.x + dog.facing * 40), rect.top - (46 if dog.t.sad is None else 18) + bob)
+        for (dx, dy, r) in ((-dog.facing * 16, 22, 5), (-dog.facing * 24, 34, 3)):
+            pdraw.circle(s, (255, 255, 255), (b.centerx + dx, b.bottom + dy - 10), r)
+            pdraw.circle(s, (200, 170, 140), (b.centerx + dx, b.bottom + dy - 10), r, 2)
+        pdraw.ellipse(s, (255, 255, 255), b)
+        pdraw.ellipse(s, (200, 170, 140), b, 3)
+        s.blit(icon, icon.get_rect(center=b.center))
 
     def draw_sad_cloud(self, s, dog, rect):
         cx, cy = int(dog.x), rect.top - 14

@@ -38,6 +38,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
 - Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.
 - En hund som inte klappats på en minut blir ledsen (ledsen pose, eller en regnmoln om hunden saknar ledsen bild). Klappa den så blir den glad igen och minuten börjar om.
+- En hund som varit ensam i sitt rum i en minut blir ensam och ledsen och visar en tankebubbla med en annan hund i. Kommer en annan hund till rummet blir den glad igen. Det här är skilt från klapp-ledsenheten: klapp hjälper inte mot ensamhet och sällskap hjälper inte mot att inte ha blivit klappad (en hund kan vara båda).
 - Håll musen över en hund för att se namn och hur mätarna mår
   (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
 - `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.

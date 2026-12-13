@@ -18,6 +18,7 @@ EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "hand"}
 SLEEP_WORDS = {"sleeping", "sleep", "sover", "sovande", "sova"}
 SAD_WORDS = {"sad", "ledsen", "ledsna", "ledsam"}
+ALONE_AFTER = 60.0           # sekunder ensam i ett rum innan hunden blir ensam och ledsen
 SAD_AFTER = 60.0             # sekunder utan klapp innan hunden blir ledsen
 SPRITE_BOX = (170, 150)      # hundens storlek i huset (max bredd, max höjd)
 THUMB_BOX = (96, 78)         # storlek i hundlistan
@@ -254,12 +255,18 @@ class Dog:
         self.on_bed = False
         self.in_tub = False
         self.unpetted = 0.0      # sekunder sedan hunden klappades
-        self.sad = False
+        self.sad = False         # ledsen för att den inte blivit klappad
+        self.alone_t = 0.0       # sekunder ensam i sitt rum
+        self.lonely = False      # ensam och ledsen (skilt från sad)
         self.partner = None      # samtalspartner (andra hunden) när hundarna möts och pratar
         self.word, self.say, self.chat_t = "", "", 0.0
         self.windows = []        # tider (sek) då hunden säger sitt ord i samtalet
         self.wet = 0.0           # sekunder kvar som hunden droppar vatten
         self.drip_t = 0.0
+
+    @property
+    def is_sad(self):
+        return self.sad or self.lonely
 
     # --- interaktioner (returnerar inget; effekter går via game)
     def end_chat(self):
@@ -343,7 +350,7 @@ class Dog:
         if st == "idle":
             if self.in_tub:
                 self.timer = 1.0          # badar: går inte iväg
-            elif self.sad:
+            elif self.is_sad:
                 self.timer = 1.0          # ledsen: sitter still
             elif self.timer <= 0:
                 lo, hi = game.house.floor_band(self.room)
@@ -460,7 +467,7 @@ class Dog:
             sy = 1 - 0.05 * abs(math.sin(t * 16))
         elif st == "happy" or st == "play":
             ang = math.sin(t * 14) * 7
-        elif self.sad:
+        elif self.is_sad:
             sy -= 0.03 + 0.01 * math.sin(t * 1.5)
             ang = -1.5
         else:
@@ -477,7 +484,7 @@ class Dog:
             return self.t.sleep_l if self.sleeps_left() else self.t.sleep_r
         if self.held and self.t.held is not None:
             return self.t.held if self.facing >= 0 else self.t.held_flip
-        if self.sad and self.t.sad is not None and self.state in ("idle", "walk", "meet", "wait", "chat"):
+        if self.is_sad and self.t.sad is not None and self.state in ("idle", "walk", "meet", "wait", "chat"):
             return self.t.sad if self.facing >= 0 else self.t.sad_flip
         return self.t.sprite if self.facing >= 0 else self.t.flip
 

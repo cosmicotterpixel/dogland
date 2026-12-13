@@ -148,6 +148,33 @@ def main():
     assert not any(dg.sad for dg in g.dogs)
     g.social_t = 99
 
+    # ensam i ett rum -> ensam och ledsen; sällskap -> glad igen. Skilt från klapp-ledsenhet.
+    lone = g.dogs[0]
+    lone.room, lone.x, lone.y, lone.state, lone.timer = "kok", 400, 520, "idle", 99
+    lone.alone_t, lone.sad, lone.unpetted = dogs.ALONE_AFTER - 0.1, True, 0.0
+    for _ in range(30):
+        g.update(1 / 60)
+        g.draw()
+    assert lone.lonely and lone.sad and not any(x.lonely for x in g.dogs[1:])
+    g.tool = "pet"
+    g.interact(lone)
+    assert not lone.sad and lone.lonely, "klapp löser inte ensamheten"
+    lone.sad = True
+    lone.state, lone.timer = "idle", 99
+    other = g.dogs[1]
+    other.room, other.x, other.y = "kok", 600, 520        # sällskap
+    for _ in range(10):
+        g.update(1 / 60)
+    assert not lone.lonely and lone.sad and lone.state == "happy" and lone.alone_t == 0.0
+    lone.sad = False
+    for _ in range(120):
+        g.update(1 / 60)
+        g.draw()
+    for dg in g.dogs:
+        dg.room, dg.x, dg.y, dg.state = "vardagsrum", 700, 520, "idle"
+        dg.lonely, dg.alone_t = False, 0.0
+    g.social_t = 99
+
     # en dragen hund avbryter samtalet utan krasch
     g.social_t = 0
     for _ in range(200):
