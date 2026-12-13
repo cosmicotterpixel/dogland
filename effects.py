@@ -50,6 +50,10 @@ class Effects:
             self.add("dot", x + random.uniform(-14, 14), y, random.uniform(-60, 60), random.uniform(-150, -70),
                      random.uniform(0.5, 0.8), size=random.randint(3, 5), color=(90, 170, 245), gravity=420)
 
+    def drip(self, x, y):
+        self.add("dot", x, y, random.uniform(-8, 8), random.uniform(0, 30), random.uniform(0.5, 0.8),
+                 size=random.randint(4, 6), color=(30, 110, 225), gravity=520)
+
     def crumbs(self, x, y, n=6):
         for _ in range(n):
             self.add("dot", x + random.uniform(-10, 10), y, random.uniform(-50, 50), random.uniform(-120, -50),

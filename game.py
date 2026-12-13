@@ -56,13 +56,14 @@ class Game:
                 continue
             if d.get("sleeping"):
                 dog.state, dog.on_bed = "sleep", bool(d.get("on_bed"))
+            dog.in_tub = bool(d.get("in_tub")) and room == "badrum"
             self.dogs.append(dog)
 
     def save(self):
         data = {"version": 1, "tool": self.tool, "muted": self.audio.muted, "dogs": [
             {"id": d.t.id, "room": d.room, "x": round(d.x, 1), "y": round(d.y, 1),
              "stats": {k: round(v, 3) for k, v in d.stats.items()},
-             "sleeping": d.state == "sleep", "on_bed": d.on_bed}
+             "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub}
             for d in self.dogs if not d.held]}
         return save.write(data)
 
@@ -91,6 +92,12 @@ class Game:
             bx0, bx1 = h.bed_rect.x + 50, h.bed_rect.right - 50
             dog.x = min(bx1, max(bx0, dog.x))
             ground = h.bed_feet_y
+        in_tub = room == "badrum" and h.tub_rect.collidepoint(mouse)
+        if in_tub:
+            tx0, tx1 = h.tub_front.x + 70, h.tub_front.right - 70
+            dog.x = min(tx1, max(tx0, dog.x))
+            ground = h.tub_feet_y
+        dog.in_tub = in_tub
         dog.z = max(0.0, ground - dog.y) if dog.y < ground else 0.0
         dog.vz = 0.0
         dog.y = ground
@@ -101,9 +108,10 @@ class Game:
             dog.state, dog.on_bed = "sleep", True
         else:
             dog.on_bed = False
-        if room == "badrum" and h.tub_rect.collidepoint(mouse):
-            self.fx.bubbles(mouse[0], mouse[1], 10)
+        if in_tub:
+            self.fx.bubbles(dog.x, h.tub_front.y, 10)
             self.audio.play("splash")
+            dog.wet = 0.0
             dog.stats["happy"] = min(1.0, dog.stats["happy"] + 0.1)
             self.fx.hearts(dog.x, dog.y - 90, 2)
         if dog.z <= 0:
@@ -192,7 +200,7 @@ class Game:
         dog = self.dog_at(pos)
         if dog:
             self.drag = {"dog": dog, "off": (dog.x - pos[0], dog.y - pos[1]), "start": pos, "moved": False,
-                         "new": False, "origin": (dog.x, dog.y, dog.room, dog.state, dog.on_bed)}
+                         "new": False, "origin": (dog.x, dog.y, dog.room, dog.state, dog.on_bed, dog.in_tub)}
 
     def mouse_move(self, pos):
         d = self.drag
@@ -203,6 +211,8 @@ class Game:
             d["moved"] = True
             dog.wake()
             dog.held, dog.z, dog.vz = True, 0.0, 0.0
+            if dog.in_tub:                                 # lyfts ur badkaret: blöt och droppar en stund
+                dog.in_tub, dog.wet = False, 8.0
             self.audio.play("pop")
         if d["moved"]:
             if abs(pos[0] - dog.x) > 3:
@@ -228,8 +238,10 @@ class Game:
             return
         if d["new"]:                                      # släppt utanför huset: ingen hund
             return
-        dog.x, dog.y, dog.room, dog.state, dog.on_bed = d["origin"]   # tillbaka där den stod
+        dog.x, dog.y, dog.room, dog.state, dog.on_bed, dog.in_tub = d["origin"]   # tillbaka där den stod
         dog.held, dog.z = False, 0.0
+        if dog.in_tub:
+            dog.wet = 0.0
         dog.tx, dog.ty = dog.x, dog.y
 
     # ------------------------------------------------------------ uppdatera
@@ -319,6 +331,9 @@ class Game:
                     pdraw.rect(s, (255, 255, 255), self.house.bed_rect.inflate(-20, -40).move(0, 30), 3, border_radius=10)
         for dog in sorted((d for d in self.dogs if not d.held), key=lambda d: d.y):
             self.draw_dog(s, dog)
+            if dog.in_tub:      # badkarskanten framför hunden: kroppen syns inte
+                f = self.house.tub_front
+                s.blit(self.house.bg, f, f)
         self.panel.draw(s, self.placed_ids(), held.t.id if held and self.drag["new"] else None)
         self.toolbar.draw(s, self.tool, self.audio.muted, self.toolbar.hit(self.mouse))
         if not self.dogs and not held:

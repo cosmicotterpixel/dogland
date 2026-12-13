@@ -247,6 +247,9 @@ class Dog:
         self.hops = 0
         self.zzz_t = 0.0
         self.on_bed = False
+        self.in_tub = False
+        self.wet = 0.0           # sekunder kvar som hunden droppar vatten
+        self.drip_t = 0.0
 
     # --- interaktioner (returnerar inget; effekter går via game)
     def wake(self):
@@ -273,6 +276,13 @@ class Dog:
         s["energy"] = min(1.0, s["energy"] + 0.05 * dt) if slp else max(0.0, s["energy"] - 0.003 * dt)
         if min(s["hunger"], s["thirst"], s["energy"]) < 0.25:
             s["happy"] = max(0.0, s["happy"] - 0.01 * dt)
+        if self.wet > 0 and not self.in_tub:          # blöt hund droppar (även medan den dras)
+            self.wet -= dt
+            self.drip_t -= dt
+            if self.drip_t <= 0:
+                self.drip_t = random.uniform(0.04, 0.09) + (6.0 - min(self.wet, 6.0)) * 0.03
+                w, h = self.t.sprite.get_size()
+                game.fx.drip(self.x + random.uniform(-w * 0.35, w * 0.35), self.y - self.z - random.uniform(0.05, 0.5) * h)
         if self.held:
             return
         # fysik (höjd över marken)
@@ -283,7 +293,10 @@ class Dog:
                 self.z = 0
                 if self.vz < -250:
                     self.squash = min(1.0, -self.vz / 700)
-                    if self.state in ("happy", "play"):
+                    if self.in_tub:
+                        game.audio.play("splash")
+                        game.fx.bubbles(self.x, self.y - 30, 8)
+                    elif self.state in ("happy", "play"):
                         game.audio.play("bounce")
                     else:
                         game.audio.play("thud")
@@ -304,7 +317,9 @@ class Dog:
             return
         self.timer -= dt
         if st == "idle":
-            if self.timer <= 0:
+            if self.in_tub:
+                self.timer = 1.0          # badar: går inte iväg
+            elif self.timer <= 0:
                 lo, hi = game.house.floor_band(self.room)
                 bx0, bx1 = game.house.x_range(self.room, self.t.sprite.get_width())
                 self.tx = min(bx1, max(bx0, self.x + random.uniform(-150, 150)))

@@ -34,6 +34,9 @@ class House:
         self.bed_feet_y = so.y + self.floor_y - 22
         bd = self.rooms["badrum"]
         self.tub_rect = pygame.Rect(bd.x + 100, bd.y + self.floor_y - 70, 210, 110)
+        tub_top = bd.y + self.floor_y - 54                       # badkarets övre kant
+        self.tub_front = pygame.Rect(bd.x + 100, tub_top, 210, 90)   # ritas framför hunden i badkaret
+        self.tub_feet_y = tub_top + 36                           # fötterna ligger under kanten
         self.bg = self._render()
 
     # ---------------------------------------------------------------- geometri
