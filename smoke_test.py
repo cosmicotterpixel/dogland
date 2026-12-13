@@ -38,7 +38,7 @@ def main():
     d = os.path.join(tmp, "dogs")
     os.makedirs(d)
     for name, col in (("Pelle.png", (200, 120, 60)), ("Holding_Pelle.png", (220, 140, 80)),
-                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Bamse_holding.png", (160, 110, 80))):
+                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Sleeping_Pelle.png", (180, 100, 50)), ("Bamse_holding.png", (160, 110, 80))):
         s = pygame.Surface((300, 240))
         s.fill((255, 255, 255))
         pygame.draw.ellipse(s, col, (60, 50, 180, 150))
@@ -49,6 +49,8 @@ def main():
     assert by["pelle"].held is not None and by["bamse"].held is not None and by["lilla-sotis"].held is None
     assert by["pelle"].name == "Pelle" and by["lilla-sotis"].name == "Lilla Sotis"
     assert by["pelle"].sprite.get_size() == by["pelle"].held.get_size()
+    assert by["pelle"].sleep_l is not None and by["bamse"].sleep_l is None
+    assert by["pelle"].sleep_l.get_size() == by["pelle"].sleep_r.get_size()[::1]
     assert by["pelle"].sprite.get_width() <= dogs.SPRITE_BOX[0]
 
     # 3. tom mapp -> platshållare

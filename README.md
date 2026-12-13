@@ -59,6 +59,9 @@ Så fungerar det:
   innehåller `holding` (eller `hallen`, `hållen`, `lyft`), till exempel `Holding_Nisse.png`
   eller `Nisse_holding.png`. Den visas när man drar hunden. Saknas den används vanliga bilden.
   Är de två bilderna lika stora beskärs de likadant så att posen inte hoppar.
+- **Sovpose**: lägg en bild vars namn innehåller `sleeping` (eller `sleep`, `sover`), t.ex.
+  `Sleeping_Nisse.png`. Rita hunden *stående* – spelet roterar den 90° så att hunden ligger ner när den
+  sover (med huvudet mot kudden i sängen). Saknas den används vanliga bilden.
 - Hundarna ska helst titta framåt eller lite åt höger; de speglas när de går åt andra hållet.
 - Finns **inga** bilder i mappen visas två rosa-markerade PLATSHÅLLARE.
 

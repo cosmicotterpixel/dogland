@@ -15,7 +15,8 @@ import pygame
 import save
 
 EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
-HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "lyft", "hand"}
+HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "hand"}
+SLEEP_WORDS = {"sleeping", "sleep", "sover", "sovande", "sova"}
 SPRITE_BOX = (170, 150)      # hundens storlek i huset (max bredd, max höjd)
 THUMB_BOX = (96, 78)         # storlek i hundlistan
 WORK_MAX = 640               # bilder förminskas till max så här många pixlar före bakgrundsborttagning
@@ -25,13 +26,17 @@ ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "
 
 # ---------------------------------------------------------------- sprite-inläsning
 def _parse_name(filename):
-    """-> (id, visningsnamn, är_hållen_bild)"""
+    """-> (id, visningsnamn, typ) där typ är "base", "held" eller "sleep"."""
     stem = os.path.splitext(filename)[0]
     tokens = [t for t in re.split(r"[_\-\s]+", stem) if t]
-    held = any(t.lower() in HELD_WORDS for t in tokens)
-    rest = [t for t in tokens if t.lower() not in HELD_WORDS] or tokens
+    kind = "base"
+    if any(t.lower() in HELD_WORDS for t in tokens):
+        kind = "held"
+    elif any(t.lower() in SLEEP_WORDS for t in tokens):
+        kind = "sleep"
+    rest = [t for t in tokens if t.lower() not in HELD_WORDS | SLEEP_WORDS] or tokens
     name = " ".join(t if (t[:1].isupper() or any(c.isupper() for c in t)) else t.capitalize() for t in rest)
-    return name.lower().replace(" ", "-"), name, held
+    return name.lower().replace(" ", "-"), name, kind
 
 
 def remove_background(surf, tol=42):
@@ -135,27 +140,32 @@ def _bbox(surf):
     return r if r.width and r.height else surf.get_rect()
 
 
-def build_sprites(base, held=None):
-    """-> (stående, hållen eller None), beskurna och skalade till SPRITE_BOX.
-    Har båda bilderna samma storlek beskärs de lika så att posen inte hoppar."""
-    if held is not None and held.get_size() == base.get_size():
-        rect = _bbox(base).union(_bbox(held))
-        base_c, held_c = base.subsurface(rect).copy(), held.subsurface(rect).copy()
+def build_sprites(base, held=None, sleep=None):
+    """-> (stående, hållen eller None, sov eller None), beskurna och skalade till SPRITE_BOX.
+    Är bilderna lika stora beskärs och skalas de lika så att posen inte hoppar."""
+    extras = [x for x in (held, sleep) if x is not None]
+    if all(x.get_size() == base.get_size() for x in extras):
+        rect = _bbox(base)
+        for x in extras:
+            rect = rect.union(_bbox(x))
         f = min(SPRITE_BOX[0] / rect.w, SPRITE_BOX[1] / rect.h)
         size = (max(1, round(rect.w * f)), max(1, round(rect.h * f)))
-        return pygame.transform.smoothscale(base_c, size), pygame.transform.smoothscale(held_c, size)
-    base_s = _fit(base.subsurface(_bbox(base)).copy(), SPRITE_BOX)
-    held_s = _fit(held.subsurface(_bbox(held)).copy(), SPRITE_BOX) if held is not None else None
-    return base_s, held_s
+        return tuple(pygame.transform.smoothscale(x.subsurface(rect).copy(), size) if x is not None else None
+                     for x in (base, held, sleep))
+    fit = lambda x: _fit(x.subsurface(_bbox(x)).copy(), SPRITE_BOX) if x is not None else None
+    return fit(base), fit(held), fit(sleep)
 
 
 class DogType:
-    def __init__(self, dog_id, name, sprite, held=None, placeholder=False):
+    def __init__(self, dog_id, name, sprite, held=None, placeholder=False, sleep=None):
         self.id, self.name, self.sprite, self.held = dog_id, name, sprite, held
         self.placeholder = placeholder
         self.thumb = _fit(sprite, THUMB_BOX)
         self.flip = pygame.transform.flip(sprite, True, False)
         self.held_flip = pygame.transform.flip(held, True, False) if held else None
+        # sovpose: ritad stående, roteras 90° så hunden ligger ner (huvudet åt vänster resp. höger)
+        self.sleep_l = pygame.transform.rotate(sleep, 90) if sleep else None
+        self.sleep_r = pygame.transform.rotate(sleep, -90) if sleep else None
         self.bark_variant = sum(map(ord, dog_id)) % 3
 
 
@@ -191,25 +201,26 @@ def load_dog_types(folder=None):
         pass
     groups = {}
     for f in files:
-        dog_id, name, is_held = _parse_name(f)
-        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None})
-        if is_held:
-            g["held"] = f
+        dog_id, name, kind = _parse_name(f)
+        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None, "sleep": None})
+        if kind != "base":
+            g[kind] = f
             if g["base"] is None:
                 g["name"] = name
         else:
             g["base"], g["name"] = f, name
     types = []
     for dog_id, g in sorted(groups.items()):
-        main = g["base"] or g["held"]          # bara hållen-bild finns: använd den som vanlig också
+        main = g["base"] or g["held"] or g["sleep"]    # bara extra-bild finns: använd den som vanlig också
         try:
             base = _work_copy(os.path.join(folder, main))
             held = _work_copy(os.path.join(folder, g["held"])) if g["held"] and g["base"] else None
-            sprite, held_s = build_sprites(base, held)
+            slp = _work_copy(os.path.join(folder, g["sleep"])) if g["sleep"] and g["base"] else None
+            sprite, held_s, sleep_s = build_sprites(base, held, slp)
         except (pygame.error, OSError) as e:
             print("Kunde inte läsa hundbild %s: %s" % (main, e))
             continue
-        types.append(DogType(dog_id, g["name"], sprite, held_s))
+        types.append(DogType(dog_id, g["name"], sprite, held_s, sleep=sleep_s))
     if not types:
         for i, n in enumerate(("Platshållare 1", "Platshållare 2")):
             types.append(DogType("_platshallare%d" % (i + 1), n, make_placeholder(i), placeholder=True))
@@ -351,6 +362,9 @@ class Dog:
         if self.held:
             ang = math.sin(t * 5) * 5
             sy = 1.0 + 0.03 * math.sin(t * 8)
+        elif st == "sleep" and self.t.sleep_l is not None:
+            sy = 1.0 + 0.02 * math.sin(t * 2)
+            dy += 8
         elif st == "sleep":
             sx, sy, ang = 1.08, 0.74 + 0.025 * math.sin(t * 2), 0
         elif st == "walk":
@@ -366,7 +380,13 @@ class Dog:
             sx -= 0.008 * math.sin(t * 2.4)
         return dy, sx, sy, ang
 
+    def sleeps_left(self):
+        """Huvudet åt vänster (mot kudden i sängen), annars åt det håll hunden tittar."""
+        return self.on_bed or self.facing < 0
+
     def image(self):
+        if self.state == "sleep" and not self.held and self.t.sleep_l is not None:
+            return self.t.sleep_l if self.sleeps_left() else self.t.sleep_r
         if self.held and self.t.held is not None:
             return self.t.held if self.facing >= 0 else self.t.held_flip
         return self.t.sprite if self.facing >= 0 else self.t.flip
