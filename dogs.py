@@ -314,7 +314,7 @@ class Dog:
             if int(self.t_age * 4) != int((self.t_age - dt) * 4):
                 if st == "eat":
                     game.fx.crumbs(self.x + self.facing * 42, self.y - 12, 2)
-                    game.audio.play("munch")
+                    game.audio.play("crunch", random.randrange(3))
                 else:
                     game.fx.drops(self.x + self.facing * 42, self.y - 14, 2)
                     game.audio.play("slurp")

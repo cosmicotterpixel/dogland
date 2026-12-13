@@ -109,7 +109,15 @@ class Audio:
                 return tone(0.16, lambda t: base * (1.25 - 0.55 * t), 0.5, "tri", 0.004, 0.7, harm=0.5)
             self._sound("bark%d" % k, seq([bark(), bark()], 0.07), 0.7)
         self._sound("pet", seq([tone(0.12, lambda t: 700 + 500 * t, 0.35), tone(0.16, lambda t: 900 + 400 * t, 0.3)], 0.02), 0.7)
-        self._sound("munch", noise(0.07, 0.7, 0.25), 0.6)
+        for k in range(3):      # krasande torrfoder: flera snabba, spröda knastringar
+            parts, offs, t0 = [], [], 0.0
+            for _ in range(random.randint(3, 5)):
+                parts.append(noise(random.uniform(0.012, 0.03), random.uniform(0.6, 1.0), random.uniform(0.6, 0.95), 0.0005, 0.9))
+                offs.append(t0)
+                t0 += random.uniform(0.015, 0.04)
+            parts.append(tone(0.05, lambda t: 220 - 80 * t, 0.25, "sine", 0.002, 0.9))   # dovt tugg under
+            offs.append(0.0)
+            self._sound("crunch%d" % k, mix(*parts, offsets=offs), 0.9)
         self._sound("slurp", tone(0.08, lambda t: 300 + 700 * t, 0.3), 0.6)
         self._sound("bounce", tone(0.1, lambda t: 320 - 150 * t, 0.5), 0.6)
         self._sound("pop", tone(0.07, lambda t: 400 + 500 * t, 0.4), 0.6)

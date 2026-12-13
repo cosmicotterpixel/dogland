@@ -64,6 +64,7 @@ Så fungerar det:
 
 ## Filer
 
+- `focus.py` – låter fönstret komma fram och få fokus vid start (macOS)
 - `main.py` – startar spelet (vsync på, farten är oberoende av skärmens bildhastighet)
 - `game.py` – spelloop, mus, interaktioner, sparning
 - `dogs.py` – inläsning av sprites + hundarnas beteende

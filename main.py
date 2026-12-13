@@ -1,6 +1,7 @@
 """Dogland – starta spelet med:  python main.py"""
 import pygame
 
+import focus
 from game import Game, WIDTH, HEIGHT
 
 
@@ -24,6 +25,8 @@ def main():
     pygame.display.set_caption("Dogland")
     game = Game(screen)
     clock = pygame.time.Clock()
+    focus.bring_to_front()
+    frames = 0
     while game.running:
         # Tid i sekunder sedan förra bilden: farten blir densamma oavsett skärmens Hz.
         dt = min(clock.tick(240) / 1000.0, 0.05)
@@ -32,6 +35,9 @@ def main():
         game.update(dt)
         game.draw()
         pygame.display.flip()
+        frames += 1
+        if frames == 5:          # igen när fönstret visats på riktigt (macOS kan behöva det)
+            focus.bring_to_front()
     game.save()
     pygame.quit()
 
