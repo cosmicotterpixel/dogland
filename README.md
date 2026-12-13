@@ -1,0 +1,74 @@
+# Dogland 🐶
+
+Ett mysigt spel där det bara finns hundar. Du har ett hus med sex rum (Sovrum, Lekrum,
+Badrum, Kök, Vardagsrum och Trädgård). Dra in hundarna i huset och ta hand om dem:
+klappa, mata, ge vatten, leka och låt dem sova. Spelet är gjort i Python med pygame-ce
+och sparar automatiskt hur du lämnade huset.
+
+Alla hundar är ritade av Juni – hus, möbler, ljud och musik görs i kod.
+
+## Installera
+
+Du behöver Python 3.9 eller nyare.
+
+```bash
+git clone https://github.com/cosmicotterpixel/dogland.git
+cd dogland
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Köra
+
+```bash
+python main.py
+```
+
+(Första gången efter ett nytt skal: `source .venv/bin/activate` i mappen först.)
+
+Hämta nyheter och nya hundar senare med `git pull`.
+
+## Kontroller (musen räcker!)
+
+- **Dra en hund från listan till vänster** och släpp den i ett rum.
+- **Dra hundar** mellan rummen. Släpp dem på listan för att ta bort dem ur huset.
+  Släpp en hund på sängen så somnar den, släpp den i badkaret så blir det bubblor.
+- **Välj verktyg** längst ner (eller tryck `1`–`5`) och **klicka på en hund**:
+  1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
+- Håll musen över en hund för att se namn och hur mätarna mår
+  (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
+- `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.
+
+Spelet sparas automatiskt (var 15:e sekund och när du stänger) i `~/.dogland/save.json`.
+Vill du börja om: ta bort den filen.
+
+## Lägg till en ny hund (Junis sprites)
+
+1. Lägg bildfilen i mappen `assets/dogs/` (PNG är bäst, men JPG/WEBP går också).
+2. Starta spelet – hunden finns nu i listan till vänster. Inget annat behöver göras!
+
+Så fungerar det:
+
+- **Namnet** kommer från filnamnet: `Nisse.png` blir hunden *Nisse*, `Lilla_Sotis.png` blir *Lilla Sotis*.
+- Bilden **skalas automatiskt** till lagom storlek och beskärs runt hunden.
+- Har bilden **vit eller enfärgad bakgrund** tas den bort automatiskt (bara den som hänger
+  ihop med bildens kant, så vita fläckar inne i hunden står kvar). Bilder som redan är
+  genomskinliga lämnas som de är.
+- **"Hållen"-pose** (t.ex. med armarna uppe när man lyfter hunden): lägg en extra bild vars namn
+  innehåller `holding` (eller `hallen`, `hållen`, `lyft`), till exempel `Holding_Nisse.png`
+  eller `Nisse_holding.png`. Den visas när man drar hunden. Saknas den används vanliga bilden.
+  Är de två bilderna lika stora beskärs de likadant så att posen inte hoppar.
+- Hundarna ska helst titta framåt eller lite åt höger; de speglas när de går åt andra hållet.
+- Finns **inga** bilder i mappen visas två rosa-markerade PLATSHÅLLARE.
+
+## Filer
+
+- `main.py` – startar spelet (vsync på, farten är oberoende av skärmens bildhastighet)
+- `game.py` – spelloop, mus, interaktioner, sparning
+- `dogs.py` – inläsning av sprites + hundarnas beteende
+- `house.py` – huset och rummen (ritas i kod)
+- `ui.py`, `effects.py` – verktygsfält/hundlista, hjärtan och andra effekter
+- `audio.py` – syntetiserad musik och ljud (inga ljudfiler)
+- `smoke_test.py` – snabbtest utan fönster: `python smoke_test.py`
+- `tools/screenshots.py` – tar skärmdumpar utan fönster

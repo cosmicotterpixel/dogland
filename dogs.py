@@ -1,0 +1,396 @@
+"""Hundar: inläsning av sprites från assets/dogs/ samt själva Dog-klassen.
+
+Varje bildfil i assets/dogs/ blir en hund. Namnet kommer från filnamnet.
+En extra "hållen"-bild (när man lyfter/drar hunden) hittas automatiskt om filnamnet
+innehåller något av orden holding / hallen / hållen / held / lyft, t.ex.
+    Nisse.png  +  Holding_Nisse.png   (eller Nisse_holding.png)
+"""
+import math
+import os
+import random
+import re
+
+import pygame
+
+import save
+
+EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "lyft", "hand"}
+SPRITE_BOX = (170, 150)      # hundens storlek i huset (max bredd, max höjd)
+THUMB_BOX = (96, 78)         # storlek i hundlistan
+WORK_MAX = 640               # bilder förminskas till max så här många pixlar före bakgrundsborttagning
+BG_VERSION = 3               # höj om bakgrundsborttagningen ändras (ogiltigförklarar cache)
+ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "dogs")
+
+
+# ---------------------------------------------------------------- sprite-inläsning
+def _parse_name(filename):
+    """-> (id, visningsnamn, är_hållen_bild)"""
+    stem = os.path.splitext(filename)[0]
+    tokens = [t for t in re.split(r"[_\-\s]+", stem) if t]
+    held = any(t.lower() in HELD_WORDS for t in tokens)
+    rest = [t for t in tokens if t.lower() not in HELD_WORDS] or tokens
+    name = " ".join(t if (t[:1].isupper() or any(c.isupper() for c in t)) else t.capitalize() for t in rest)
+    return name.lower().replace(" ", "-"), name, held
+
+
+def remove_background(surf, tol=42):
+    """Tar bort enfärgad (t.ex. vit) bakgrund som hänger ihop med bildens kant.
+    Bilder som redan är genomskinliga i hörnen lämnas orörda."""
+    surf = surf.convert_alpha()
+    w, h = surf.get_size()
+    corners = [surf.get_at(p) for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
+    if sum(1 for c in corners if c.a < 200) >= 3:
+        return surf
+    bg = [sum(c[i] for c in corners) // 4 for i in range(3)]
+    if max(abs(c[i] - bg[i]) for c in corners for i in range(3)) > 60:
+        return surf                      # hörnen olika: ingen enfärgad bakgrund
+    data = bytearray(pygame.image.tobytes(surf, "RGBA"))
+    br, bgc, bb = bg
+    seen = bytearray(w * h)
+    removed = bytearray(w * h)
+
+    def dist(i):
+        o = i * 4
+        return max(abs(data[o] - br), abs(data[o + 1] - bgc), abs(data[o + 2] - bb))
+
+    stack = []
+    for x in range(w):
+        stack += [x, (h - 1) * w + x]
+    for y in range(h):
+        stack += [y * w, y * w + w - 1]
+    while stack:
+        i = stack.pop()
+        if seen[i]:
+            continue
+        seen[i] = 1
+        if dist(i) > tol:
+            continue
+        removed[i] = 1
+        data[i * 4 + 3] = 0
+        x = i % w
+        if x > 0:
+            stack.append(i - 1)
+        if x < w - 1:
+            stack.append(i + 1)
+        if i >= w:
+            stack.append(i - w)
+        if i < w * (h - 1):
+            stack.append(i + w)
+    # två varv mjuk kant: pixlar vid borttagen yta får alpha efter hur långt de är från bakgrunden
+    edge = []
+    for _ in range(2):
+        edge = []
+        for i in range(w * h):
+            if removed[i]:
+                continue
+            x = i % w
+            nb = (x > 0 and removed[i - 1]) or (x < w - 1 and removed[i + 1]) or \
+                 (i >= w and removed[i - w]) or (i < w * (h - 1) and removed[i + w])
+            if nb:
+                edge.append(i)
+        for i in edge:
+            a = min(255, int(dist(i) * 255 / 130))
+            data[i * 4 + 3] = min(data[i * 4 + 3], a)
+            if a < 200:
+                removed[i] = 1
+    return pygame.image.frombytes(bytes(data), (w, h), "RGBA").convert_alpha()
+
+
+def _work_copy(path):
+    """Läser bilden, förminskar och tar bort bakgrund. Resultatet cachas i ~/.dogland/cache."""
+    st = os.stat(path)
+    key = re.sub(r"\W+", "_", os.path.basename(path)) + "_%d_%d_v%d.png" % (st.st_mtime_ns // 1000, st.st_size, BG_VERSION)
+    cache = os.path.join(save.save_dir(), "cache", key)
+    if os.path.exists(cache):
+        try:
+            return pygame.image.load(cache).convert_alpha()
+        except pygame.error:
+            pass
+    img = pygame.image.load(path).convert_alpha()
+    w, h = img.get_size()
+    f = min(1.0, WORK_MAX / max(w, h))
+    if f < 1.0:
+        img = pygame.transform.smoothscale(img, (max(1, int(w * f)), max(1, int(h * f))))
+    img = remove_background(img)
+    try:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        pygame.image.save(img, cache)
+    except (OSError, pygame.error):
+        pass
+    return img
+
+
+def _fit(surf, box):
+    w, h = surf.get_size()
+    f = min(box[0] / w, box[1] / h)
+    size = (max(1, round(w * f)), max(1, round(h * f)))
+    if max(w, h) <= 64:                  # pixelkonst: behåll skarpa pixlar
+        return pygame.transform.scale(surf, size)
+    return pygame.transform.smoothscale(surf, size)
+
+
+def _bbox(surf):
+    r = surf.get_bounding_rect(min_alpha=20)
+    return r if r.width and r.height else surf.get_rect()
+
+
+def build_sprites(base, held=None):
+    """-> (stående, hållen eller None), beskurna och skalade till SPRITE_BOX.
+    Har båda bilderna samma storlek beskärs de lika så att posen inte hoppar."""
+    if held is not None and held.get_size() == base.get_size():
+        rect = _bbox(base).union(_bbox(held))
+        base_c, held_c = base.subsurface(rect).copy(), held.subsurface(rect).copy()
+        f = min(SPRITE_BOX[0] / rect.w, SPRITE_BOX[1] / rect.h)
+        size = (max(1, round(rect.w * f)), max(1, round(rect.h * f)))
+        return pygame.transform.smoothscale(base_c, size), pygame.transform.smoothscale(held_c, size)
+    base_s = _fit(base.subsurface(_bbox(base)).copy(), SPRITE_BOX)
+    held_s = _fit(held.subsurface(_bbox(held)).copy(), SPRITE_BOX) if held is not None else None
+    return base_s, held_s
+
+
+class DogType:
+    def __init__(self, dog_id, name, sprite, held=None, placeholder=False):
+        self.id, self.name, self.sprite, self.held = dog_id, name, sprite, held
+        self.placeholder = placeholder
+        self.thumb = _fit(sprite, THUMB_BOX)
+        self.flip = pygame.transform.flip(sprite, True, False)
+        self.held_flip = pygame.transform.flip(held, True, False) if held else None
+        self.bark_variant = sum(map(ord, dog_id)) % 3
+
+
+def make_placeholder(idx):
+    """Enkel, TYDLIGT MARKERAD platshållare. Används bara när assets/dogs/ är tom."""
+    colors = [(200, 150, 90), (150, 150, 160), (230, 190, 120)]
+    c = colors[idx % len(colors)]
+    s = pygame.Surface(SPRITE_BOX, pygame.SRCALPHA)
+    w, h = SPRITE_BOX
+    pygame.draw.ellipse(s, c, (30, 50, 85, 48))
+    pygame.draw.circle(s, c, (112, 42), 24)
+    pygame.draw.ellipse(s, tuple(x * 2 // 3 for x in c), (96, 14, 14, 28))
+    pygame.draw.ellipse(s, tuple(x * 2 // 3 for x in c), (118, 14, 14, 28))
+    for x in (40, 62, 92, 108):
+        pygame.draw.rect(s, c, (x, 88, 10, 24), border_radius=4)
+    pygame.draw.line(s, c, (32, 60), (14, 38), 8)
+    pygame.draw.circle(s, (30, 30, 30), (118, 40), 3)
+    pygame.draw.circle(s, (30, 30, 30), (134, 46), 4)
+    pygame.draw.rect(s, (255, 0, 200), (0, 0, w, h), 3, border_radius=8)
+    font = pygame.font.Font(None, 22)
+    t = font.render("PLATSHÅLLARE", True, (255, 255, 255))
+    pygame.draw.rect(s, (255, 0, 200), (0, h - 24, w, 24), border_radius=6)
+    s.blit(t, t.get_rect(center=(w // 2, h - 12)))
+    return s
+
+
+def load_dog_types(folder=None):
+    folder = folder or ASSET_DIR
+    files = []
+    try:
+        files = sorted(f for f in os.listdir(folder) if f.lower().endswith(EXTS) and not f.startswith("."))
+    except OSError:
+        pass
+    groups = {}
+    for f in files:
+        dog_id, name, is_held = _parse_name(f)
+        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None})
+        if is_held:
+            g["held"] = f
+            if g["base"] is None:
+                g["name"] = name
+        else:
+            g["base"], g["name"] = f, name
+    types = []
+    for dog_id, g in sorted(groups.items()):
+        main = g["base"] or g["held"]          # bara hållen-bild finns: använd den som vanlig också
+        try:
+            base = _work_copy(os.path.join(folder, main))
+            held = _work_copy(os.path.join(folder, g["held"])) if g["held"] and g["base"] else None
+            sprite, held_s = build_sprites(base, held)
+        except (pygame.error, OSError) as e:
+            print("Kunde inte läsa hundbild %s: %s" % (main, e))
+            continue
+        types.append(DogType(dog_id, g["name"], sprite, held_s))
+    if not types:
+        for i, n in enumerate(("Platshållare 1", "Platshållare 2")):
+            types.append(DogType("_platshallare%d" % (i + 1), n, make_placeholder(i), placeholder=True))
+    return types
+
+
+# ---------------------------------------------------------------- Dog
+GRAVITY = 1500.0
+
+
+class Dog:
+    def __init__(self, dtype, x, y, room):
+        self.t = dtype
+        self.x, self.y, self.room = float(x), float(y), room
+        self.stats = {"hunger": 0.8, "thirst": 0.8, "happy": 0.7, "energy": 0.9}
+        self.state, self.timer = "idle", random.uniform(1.0, 3.5)
+        self.tx, self.ty = self.x, self.y
+        self.facing = random.choice((-1, 1))
+        self.phase = random.random() * 6.28
+        self.t_age = 0.0
+        self.held = False
+        self.z, self.vz = 0.0, 0.0
+        self.squash = 0.0
+        self.hops = 0
+        self.zzz_t = 0.0
+        self.on_bed = False
+
+    # --- interaktioner (returnerar inget; effekter går via game)
+    def wake(self):
+        if self.state == "sleep":
+            self.state, self.timer, self.on_bed = "idle", 1.0, False
+
+    def start(self, state, dur, hops=0):
+        self.wake()
+        self.state, self.timer, self.hops = state, dur, hops
+        if hops:
+            self.hop()
+
+    def hop(self, v=430):
+        if self.z <= 0.5:
+            self.vz = v
+
+    # --- uppdatering
+    def update(self, dt, game):
+        self.t_age += dt
+        s = self.stats
+        slp = self.state == "sleep"
+        s["hunger"] = max(0.0, s["hunger"] - 0.004 * dt)
+        s["thirst"] = max(0.0, s["thirst"] - 0.005 * dt)
+        s["energy"] = min(1.0, s["energy"] + 0.05 * dt) if slp else max(0.0, s["energy"] - 0.003 * dt)
+        if min(s["hunger"], s["thirst"], s["energy"]) < 0.25:
+            s["happy"] = max(0.0, s["happy"] - 0.01 * dt)
+        if self.held:
+            return
+        # fysik (höjd över marken)
+        if self.z > 0 or self.vz > 0:
+            self.vz -= GRAVITY * dt
+            self.z += self.vz * dt
+            if self.z <= 0:
+                self.z = 0
+                if self.vz < -250:
+                    self.squash = min(1.0, -self.vz / 700)
+                    if self.state in ("happy", "play"):
+                        game.audio.play("bounce")
+                    else:
+                        game.audio.play("thud")
+                        game.fx.dust(self.x, self.y)
+                self.vz = 0
+                if self.hops > 0:
+                    self.hops -= 1
+                    if self.hops:
+                        self.hop()
+        self.squash = max(0.0, self.squash - dt * 4)
+        st = self.state
+        if st == "sleep":
+            self.zzz_t -= dt
+            if self.zzz_t <= 0:
+                self.zzz_t = 1.1
+                game.fx.zzz(self.x + 24, self.y - 80)
+                game.audio.play("snore")
+            return
+        self.timer -= dt
+        if st == "idle":
+            if self.timer <= 0:
+                lo, hi = game.house.floor_band(self.room)
+                bx0, bx1 = game.house.x_range(self.room, self.t.sprite.get_width())
+                self.tx = min(bx1, max(bx0, self.x + random.uniform(-150, 150)))
+                self.ty = random.uniform(lo, hi)
+                self.state = "walk"
+        elif st == "walk":
+            dx, dy = self.tx - self.x, self.ty - self.y
+            d = math.hypot(dx, dy)
+            if d < 3:
+                self.state, self.timer = "idle", random.uniform(2.0, 6.0)
+            else:
+                sp = 45 * dt
+                self.x += dx / d * min(sp, d)
+                self.y += dy / d * min(sp, d)
+                if abs(dx) > 2:
+                    self.facing = 1 if dx > 0 else -1
+        elif st in ("eat", "drink"):
+            if int(self.t_age * 4) != int((self.t_age - dt) * 4):
+                if st == "eat":
+                    game.fx.crumbs(self.x + self.facing * 42, self.y - 12, 2)
+                    game.audio.play("munch")
+                else:
+                    game.fx.drops(self.x + self.facing * 42, self.y - 14, 2)
+                    game.audio.play("slurp")
+            if self.timer <= 0:
+                s["hunger" if st == "eat" else "thirst"] = min(1.0, s["hunger" if st == "eat" else "thirst"] + 0.5)
+                self.finish_happy(game)
+        elif st == "play":
+            if self.hops == 0 and self.z <= 0 and self.timer > 0.3:
+                self.hops = 1
+                self.hop(380)
+            if self.timer <= 0:
+                s["energy"] = max(0.0, s["energy"] - 0.12)
+                self.finish_happy(game)
+        elif st == "happy":
+            if self.timer <= 0:
+                self.state, self.timer = "idle", random.uniform(1.0, 3.0)
+
+    def finish_happy(self, game):
+        self.stats["happy"] = min(1.0, self.stats["happy"] + 0.2)
+        self.state, self.timer = "happy", 1.2
+        game.fx.hearts(self.x, self.y - 90, 4)
+        game.fx.stars(self.x, self.y - 70, 5)
+        game.audio.play("happy")
+        self.start("happy", 1.2, hops=2)
+
+    # --- utseende
+    def pose(self):
+        """-> (dy, sx, sy, vinkel i grader)"""
+        t = self.t_age + self.phase
+        dy, sx, sy, ang = -self.z, 1.0, 1.0, 0.0
+        sq = self.squash
+        sx, sy = sx + 0.22 * sq, sy - 0.22 * sq
+        st = self.state
+        if self.held:
+            ang = math.sin(t * 5) * 5
+            sy = 1.0 + 0.03 * math.sin(t * 8)
+        elif st == "sleep":
+            sx, sy, ang = 1.08, 0.74 + 0.025 * math.sin(t * 2), 0
+        elif st == "walk":
+            dy -= abs(math.sin(t * 9)) * 4
+            ang = math.sin(t * 9) * 3
+        elif st in ("eat", "drink"):
+            ang = (math.sin(t * 16) * 5 + 5) * -self.facing
+            sy = 1 - 0.05 * abs(math.sin(t * 16))
+        elif st == "happy" or st == "play":
+            ang = math.sin(t * 14) * 7
+        else:
+            sy += 0.018 * math.sin(t * 2.4)
+            sx -= 0.008 * math.sin(t * 2.4)
+        return dy, sx, sy, ang
+
+    def image(self):
+        if self.held and self.t.held is not None:
+            return self.t.held if self.facing >= 0 else self.t.held_flip
+        return self.t.sprite if self.facing >= 0 else self.t.flip
+
+    def render(self):
+        """-> (Surface, rect) färdigt transformerad, med midbottom vid hundens fötter."""
+        dy, sx, sy, ang = self.pose()
+        img = self.image()
+        w, h = img.get_size()
+        size = (max(1, int(w * sx)), max(1, int(h * sy)))
+        if size != (w, h):
+            img = pygame.transform.smoothscale(img, size)
+        if abs(ang) > 0.3:
+            img = pygame.transform.rotate(img, ang)
+        rect = img.get_rect(midbottom=(int(self.x), int(self.y + dy - (14 if self.held else 0))))
+        return img, rect
+
+    def hit_rect(self):
+        w, h = self.t.sprite.get_size()
+        return pygame.Rect(int(self.x - w / 2), int(self.y - self.z - h), w, h)
+
+    def most_urgent(self):
+        s = self.stats
+        for key in ("hunger", "thirst", "energy"):
+            if s[key] < 0.25 and not (key == "energy" and self.state == "sleep"):
+                return {"hunger": "food", "thirst": "water", "energy": "sleep"}[key]
+        return None

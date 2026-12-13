@@ -1,0 +1,116 @@
+"""Röktest: kör spelet headless.   python smoke_test.py"""
+import os
+import sys
+import tempfile
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+tmp = tempfile.mkdtemp(prefix="dogland-test-")
+os.environ["DOGLAND_HOME"] = os.path.join(tmp, "home")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import pygame  # noqa: E402
+
+import dogs  # noqa: E402
+import save  # noqa: E402
+from game import Game, WIDTH, HEIGHT  # noqa: E402
+
+
+def ev(g, typ, pos, **kw):
+    g.handle_event(pygame.event.Event(typ, pos=pos, button=1, **kw))
+
+
+def main():
+    pygame.init()
+    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+
+    # 1. bakgrundsborttagning: vit bakgrund blir genomskinlig, hunden består, vitt "öga" inne i hunden består
+    img = pygame.Surface((200, 160))
+    img.fill((255, 255, 255))
+    pygame.draw.ellipse(img, (40, 30, 60), (50, 40, 100, 90))
+    pygame.draw.circle(img, (255, 255, 255), (100, 80), 10)
+    out = dogs.remove_background(img)
+    assert out.get_at((2, 2)).a == 0, "bakgrunden borde vara borta"
+    assert out.get_at((100, 100)).a == 255, "hunden borde finnas kvar"
+    assert out.get_at((100, 80)).a == 255, "vitt inuti hunden ska stanna"
+
+    # 2. sprite-mapp: en hund med hållen-bild, en utan, en hållen-bild enligt Namn_holding
+    d = os.path.join(tmp, "dogs")
+    os.makedirs(d)
+    for name, col in (("Pelle.png", (200, 120, 60)), ("Holding_Pelle.png", (220, 140, 80)),
+                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Bamse_holding.png", (160, 110, 80))):
+        s = pygame.Surface((300, 240))
+        s.fill((255, 255, 255))
+        pygame.draw.ellipse(s, col, (60, 50, 180, 150))
+        pygame.image.save(s, os.path.join(d, name))
+    types = dogs.load_dog_types(d)
+    by = {t.id: t for t in types}
+    assert set(by) == {"pelle", "lilla-sotis", "bamse"}, set(by)
+    assert by["pelle"].held is not None and by["bamse"].held is not None and by["lilla-sotis"].held is None
+    assert by["pelle"].name == "Pelle" and by["lilla-sotis"].name == "Lilla Sotis"
+    assert by["pelle"].sprite.get_size() == by["pelle"].held.get_size()
+    assert by["pelle"].sprite.get_width() <= dogs.SPRITE_BOX[0]
+
+    # 3. tom mapp -> platshållare
+    e = os.path.join(tmp, "empty")
+    os.makedirs(e)
+    assert all(t.placeholder for t in dogs.load_dog_types(e))
+
+    # 4. spelet: dra in hundar, interagera, spara, ladda
+    g = Game(screen, dog_dir=d)
+    g.audio.music_ready.wait(30)
+    for _ in range(30):
+        g.update(1 / 60)
+        g.draw()
+    for i in range(3):
+        a = g.panel.item_rect(i).center
+        ev(g, pygame.MOUSEBUTTONDOWN, a)
+        for k in range(1, 9):
+            p = (a[0] + (450 + i * 250 - a[0]) * k // 8, a[1] + (450 - a[1]) * k // 8)
+            ev(g, pygame.MOUSEMOTION, p, rel=(0, 0), buttons=(1, 0, 0))
+            g.update(1 / 60)
+            g.draw()
+        ev(g, pygame.MOUSEBUTTONUP, (450 + i * 250, 450))
+    assert len(g.dogs) == 3, len(g.dogs)
+    for _ in range(90):
+        g.update(1 / 60)
+    for tool in ("pet", "food", "water", "play", "sleep", "sleep"):
+        g.tool = tool
+        for dog in g.dogs:
+            g.interact(dog)
+        for _ in range(240):
+            g.update(1 / 60)
+            g.draw()
+    # släpp i sängen / badkaret / utanför
+    dog = g.dogs[0]
+    for target in (g.house.bed_rect.center, g.house.tub_rect.center, (900, 650)):
+        ev(g, pygame.MOUSEBUTTONDOWN, (int(dog.x), int(dog.y) - 40))
+        ev(g, pygame.MOUSEMOTION, (target[0] - 5, target[1]), rel=(0, 0), buttons=(1, 0, 0))
+        ev(g, pygame.MOUSEMOTION, target, rel=(0, 0), buttons=(1, 0, 0))
+        g.draw()
+        ev(g, pygame.MOUSEBUTTONUP, target)
+        for _ in range(60):
+            g.update(1 / 60)
+        g.draw()
+    # hund tillbaka till listan
+    n = len(g.dogs)
+    ev(g, pygame.MOUSEBUTTONDOWN, (int(dog.x), int(dog.y) - 40))
+    ev(g, pygame.MOUSEMOTION, (80, 300), rel=(0, 0), buttons=(1, 0, 0))
+    ev(g, pygame.MOUSEBUTTONUP, (80, 300))
+    assert len(g.dogs) == n - 1
+    assert g.save() and os.path.exists(save.save_path())
+    ids = sorted(x.t.id for x in g.dogs)
+    g2 = Game(screen, dog_dir=d)
+    assert sorted(x.t.id for x in g2.dogs) == ids, "sparningen borde laddas om"
+    for _ in range(60):
+        g2.update(1 / 60)
+        g2.draw()
+    # trasig sparfil får inte krascha
+    with open(save.save_path(), "w") as f:
+        f.write("{trasig")
+    Game(screen, dog_dir=d)
+    print("OK – röktesten gick igenom")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,168 @@
+"""Syntetiserad musik och ljud (inga ljudfiler behövs). Tyst om ingen ljudenhet finns."""
+import array
+import math
+import random
+import threading
+
+import pygame
+
+RATE = 22050
+
+
+def _env(i, n, attack=0.01, release=0.4):
+    t = i / RATE
+    d = n / RATE
+    a = min(1.0, t / attack) if attack else 1.0
+    r = min(1.0, max(0.0, (d - t) / (d * release))) if release else 1.0
+    return a * r
+
+
+def tone(dur, freq, amp=0.4, wave="sine", attack=0.005, release=0.6, vib=0.0, harm=0.0):
+    n = int(dur * RATE)
+    out, ph = [], 0.0
+    for i in range(n):
+        f = freq(i / n) if callable(freq) else freq
+        if vib:
+            f *= 1 + vib * math.sin(i / RATE * 40)
+        ph += f / RATE
+        if wave == "sine":
+            v = math.sin(6.2832 * ph)
+        elif wave == "tri":
+            v = 4 * abs(ph % 1 - 0.5) - 1
+        else:
+            v = 1 if (ph % 1) < 0.5 else -1
+        if harm:
+            v += harm * math.sin(6.2832 * ph * 2)
+        out.append(v * amp * _env(i, n, attack, release))
+    return out
+
+
+def noise(dur, amp=0.3, lp=0.3, attack=0.003, release=0.7):
+    n = int(dur * RATE)
+    out, y = [], 0.0
+    for i in range(n):
+        y += lp * (random.uniform(-1, 1) - y)
+        out.append(y * amp * _env(i, n, attack, release))
+    return out
+
+
+def mix(*parts, offsets=None):
+    offsets = offsets or [0.0] * len(parts)
+    n = max(int(o * RATE) + len(p) for p, o in zip(parts, offsets))
+    out = [0.0] * n
+    for p, o in zip(parts, offsets):
+        s = int(o * RATE)
+        for i, v in enumerate(p):
+            out[s + i] += v
+    return out
+
+
+def seq(parts, gap=0.0):
+    offs, t = [], 0.0
+    for p in parts:
+        offs.append(t)
+        t += len(p) / RATE + gap
+    return mix(*parts, offsets=offs)
+
+
+def note(n):
+    return 261.63 * 2 ** (n / 12)
+
+
+class Audio:
+    def __init__(self, enabled=True):
+        self.ok = False
+        self.muted = False
+        self.sounds = {}
+        self.music = None
+        self.music_ready = threading.Event()
+        self._music_chan = None
+        if not enabled:
+            return
+        try:
+            if not pygame.mixer.get_init():
+                pygame.mixer.init(RATE, -16, 2, 512)
+            self.ok = True
+        except pygame.error:
+            return
+        try:
+            self._build_sounds()
+            threading.Thread(target=self._build_music, daemon=True).start()
+        except Exception as e:  # ljudet får aldrig krascha spelet
+            print("Ljud avstängt:", e)
+            self.ok = False
+
+    # ------------------------------------------------------------------ skapa ljud
+    def _sound(self, name, samples, vol=0.8):
+        buf = array.array("h")
+        for v in samples:
+            s = int(max(-1.0, min(1.0, v)) * 32767)
+            buf.append(s)
+            buf.append(s)
+        snd = pygame.mixer.Sound(buffer=buf.tobytes())
+        snd.set_volume(vol)
+        self.sounds[name] = snd
+
+    def _build_sounds(self):
+        for k, base in enumerate((520, 420, 610)):
+            def bark(base=base):
+                return tone(0.16, lambda t: base * (1.25 - 0.55 * t), 0.5, "tri", 0.004, 0.7, harm=0.5)
+            self._sound("bark%d" % k, seq([bark(), bark()], 0.07), 0.7)
+        self._sound("pet", seq([tone(0.12, lambda t: 700 + 500 * t, 0.35), tone(0.16, lambda t: 900 + 400 * t, 0.3)], 0.02), 0.7)
+        self._sound("munch", noise(0.07, 0.7, 0.25), 0.6)
+        self._sound("slurp", tone(0.08, lambda t: 300 + 700 * t, 0.3), 0.6)
+        self._sound("bounce", tone(0.1, lambda t: 320 - 150 * t, 0.5), 0.6)
+        self._sound("pop", tone(0.07, lambda t: 400 + 500 * t, 0.4), 0.6)
+        self._sound("thud", mix(tone(0.12, lambda t: 140 - 70 * t, 0.7), noise(0.05, 0.2, 0.15)), 0.8)
+        self._sound("snore", tone(0.9, 110, 0.12, "sine", 0.3, 0.7, vib=0.05), 0.5)
+        self._sound("click", tone(0.04, 900, 0.3), 0.5)
+        self._sound("splash", noise(0.35, 0.4, 0.6, 0.01, 0.9), 0.6)
+        self._sound("happy", seq([tone(0.11, note(n), 0.3, "tri") for n in (0, 4, 7, 12)]), 0.7)
+
+    def _build_music(self):
+        try:
+            beat = 0.6
+            chords = [(0, (4, 7)), (-3, (0, 4)), (-7, (-3, 0)), (-5, (-1, 2))] * 2   # C Am F G
+            lead_notes = [12, 16, 19, 16, 14, 19, 16, 14, 12, 16, 21, 19, 14, 17, 19, 16]
+            lead_notes += [12, 14, 16, 19, 21, 19, 16, 14, 12, 16, 19, 16, 14, 11, 14, 7]
+            parts, offs = [], []
+            for bar, (root, tri) in enumerate(chords):
+                t0 = bar * 4 * beat
+                parts.append(tone(beat * 2.0, note(root - 12), 0.14, "tri", 0.02, 0.5)); offs.append(t0)
+                parts.append(tone(beat * 2.0, note(root - 12), 0.14, "tri", 0.02, 0.5)); offs.append(t0 + 2 * beat)
+                for i in range(4):
+                    for iv in tri:
+                        parts.append(tone(beat * 0.5, note(iv), 0.05, "sine", 0.01, 0.7)); offs.append(t0 + i * beat + 0.02)
+            for k, n in enumerate(lead_notes):
+                parts.append(tone(beat * 0.9, note(n), 0.09, "sine", 0.01, 0.6, vib=0.004)); offs.append(k * beat * 2 / 2)
+            samples = mix(*parts, offsets=offs)
+            buf = array.array("h")
+            for v in samples:
+                s = int(max(-1, min(1, v)) * 32767)
+                buf.append(s)
+                buf.append(s)
+            self.music = pygame.mixer.Sound(buffer=buf.tobytes())
+            self.music.set_volume(0.0 if self.muted else 0.35)
+            self.music.play(loops=-1)
+        except Exception as e:
+            print("Musik avstängd:", e)
+        self.music_ready.set()
+
+    # ------------------------------------------------------------------ styrning
+    def play(self, name, variant=None):
+        if not self.ok or self.muted:
+            return
+        if variant is not None:
+            name = "%s%d" % (name, variant)
+        snd = self.sounds.get(name)
+        if snd:
+            snd.play()
+
+    def toggle_mute(self):
+        self.muted = not self.muted
+        self.set_muted(self.muted)
+
+    def set_muted(self, m):
+        self.muted = m
+        if self.music:
+            self.music.set_volume(0.0 if m else 0.35)
