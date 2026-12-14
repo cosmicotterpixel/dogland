@@ -53,7 +53,7 @@ def main():
     d = os.path.join(tmp, "dogs")
     os.makedirs(d)
     for name, col in (("Pelle.png", (200, 120, 60)), ("Holding_Pelle.png", (220, 140, 80)),
-                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Sleeping_Pelle.png", (180, 100, 50)), ("Sad_Pelle.jpeg", (120, 80, 50)), ("Bamse_holding.png", (160, 110, 80))):
+                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Sleeping_Pelle.png", (180, 100, 50)), ("Sad_Pelle.jpeg", (120, 80, 50)), ("Dirty_Pelle.png", (90, 60, 40)), ("Bamse_holding.png", (160, 110, 80))):
         s = pygame.Surface((300, 240))
         s.fill((255, 255, 255))
         pygame.draw.ellipse(s, col, (60, 50, 180, 150))
@@ -65,6 +65,7 @@ def main():
     assert by["pelle"].name == "Pelle" and by["lilla-sotis"].name == "Lilla Sotis"
     assert by["pelle"].sprite.get_size() == by["pelle"].held.get_size()
     assert by["pelle"].sleep_l is not None and by["bamse"].sleep_l is None
+    assert by["pelle"].dirty is not None and by["bamse"].dirty is None and by["pelle"].dirty.get_size() == by["pelle"].sprite.get_size()
     assert by["pelle"].sad is not None and by["bamse"].sad is None and by["pelle"].sad.get_size() == by["pelle"].sprite.get_size()
     assert by["pelle"].sleep_l.get_size() == by["pelle"].sleep_r.get_size()[::1]
     assert by["pelle"].sprite.get_width() <= dogs.SPRITE_BOX[0]
@@ -136,6 +137,37 @@ def main():
         g.update(1 / 60)
         g.draw()
     g.social_t = 99
+
+    # smutsig: bara hundar med smutsig bild blir det; ren igen när den släpps i badkaret; sparas
+    pel = [x for x in g.dogs if x.t.id == "pelle"][0]
+    pel.room, pel.state, pel.timer = "vardagsrum", "idle", 99
+    pel.in_tub, pel.dirty, pel.dirty_t = False, False, 0.05
+    others = [x for x in g.dogs if x is not pel]
+    for k, x in enumerate(others):
+        x.x, x.y = 600 + 70 * k, 330 + 100 * (k % 2)
+        x.room, x.state = "vardagsrum", "idle"
+    pel.x, pel.y = 1000, 520
+    for x in others:
+        x.dirty_t = 0.05
+    for _ in range(20):
+        g.update(1 / 60)
+        g.draw()
+    assert pel.dirty and pel.image() is pel.t.dirty or pel.image() is pel.t.dirty_flip
+    assert not any(x.dirty for x in others if x.t.dirty is None)
+    assert g.save()
+    g4 = Game(screen, dog_dir=d)
+    assert [x for x in g4.dogs if x.t.id == "pelle"][0].dirty
+    ev(g, pygame.MOUSEBUTTONDOWN, (int(pel.x), int(pel.y) - 40))
+    ev(g, pygame.MOUSEMOTION, g.house.tub_water.center, rel=(0, 0), buttons=(1, 0, 0))
+    ev(g, pygame.MOUSEBUTTONUP, g.house.tub_water.center)
+    assert pel.in_tub and not pel.dirty, "badat: ren"
+    for _ in range(120):
+        g.update(1 / 60)
+        g.draw()
+    for x in g.dogs:
+        x.dirty, x.dirty_t = False, 9999.0
+        x.in_tub = False
+        x.room, x.x, x.y, x.state = "vardagsrum", 700, 520, "idle"
 
     # ensam i ett rum -> ensam och ledsen; sällskap -> glad igen; klapp hjälper inte
     lone = g.dogs[0]

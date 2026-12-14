@@ -58,6 +58,7 @@ class Game:
                 continue
             if d.get("sleeping"):
                 dog.state, dog.on_bed = "sleep", bool(d.get("on_bed"))
+            dog.dirty = bool(d.get("dirty")) and dt.dirty is not None
             dog.in_tub = bool(d.get("in_tub")) and room == "badrum"
             try:
                 dog.alone_t = max(0.0, float(d.get("alone", 0.0)))
@@ -71,7 +72,7 @@ class Game:
             {"id": d.t.id, "room": d.room, "x": round(d.x, 1), "y": round(d.y, 1),
              "stats": {k: round(v, 3) for k, v in d.stats.items()},
              "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub,
-             "alone": round(d.alone_t, 1)}
+             "alone": round(d.alone_t, 1), "dirty": d.dirty}
             for d in self.dogs if not d.held]}
         return save.write(data)
 
@@ -119,6 +120,12 @@ class Game:
             dog.on_bed = False
         if in_tub:
             self.fx.bubbles(dog.x, h.tub_water.centery, 10)
+            if dog.dirty:                               # ren igen!
+                dog.dirty = False
+                dog.dirty_t = random.uniform(*dogs_mod.DIRTY_EVERY)
+                self.fx.bubbles(dog.x, h.tub_water.centery, 10)
+                self.fx.stars(dog.x, dog.y - 70, 6)
+                self.audio.play("happy")
             self.audio.play("splash")
             dog.wet = 0.0
             dog.stats["happy"] = min(1.0, dog.stats["happy"] + 0.1)

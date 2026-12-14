@@ -38,6 +38,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
 - Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.
 - En hund som varit ensam i sitt rum i en minut blir ensam och ledsen och visar en tankebubbla med en annan hund i (ledsen pose, eller ett regnmoln om hunden saknar ledsen bild). Kommer en annan hund till rummet blir den glad igen. Att klappa hjälper inte mot ensamhet.
+- Ibland blir en hund smutsig (visar sin smutsiga bild). Ge den ett bad i badkaret så blir den ren.
 - Håll musen över en hund för att se namn och hur mätarna mår
   (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
 - `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.
@@ -64,6 +65,9 @@ Så fungerar det:
 - **Ledsen pose**: lägg en bild vars namn innehåller `sad` (eller `ledsen`), t.ex. `Sad_Nisse.png` eller
   `Sad_Nisse.jpeg`. Den visas när hunden är ensam och ledsen (ensam i rummet i 60 sekunder). Har bilden vit/enfärgad bakgrund tas den bort
   som vanligt. Saknas den visas ett litet regnmoln över hunden i stället.
+- **Smutsig bild**: lägg en bild vars namn innehåller `dirty` (eller `smutsig`), t.ex. `Dirty_Nisse.png`. Då och då
+  (ovanligt, ungefär var 4:e–10:e minut) blir en hund med smutsig bild smutsig och visar den. Hunden blir ren igen när
+  den badas (släpps på det blå vattnet i badkaret). Hundar utan smutsig bild blir aldrig smutsiga.
 - **Sovpose**: lägg en bild vars namn innehåller `sleeping` (eller `sleep`, `sover`), t.ex.
   `Sleeping_Nisse.png`. Rita hunden *stående* – spelet roterar den 90° så att hunden ligger ner när den
   sover (med huvudet mot kudden i sängen). Saknas den används vanliga bilden.

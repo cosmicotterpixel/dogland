@@ -18,6 +18,8 @@ EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "hand"}
 SLEEP_WORDS = {"sleeping", "sleep", "sover", "sovande", "sova"}
 SAD_WORDS = {"sad", "ledsen", "ledsna", "ledsam"}
+DIRTY_WORDS = {"dirty", "smutsig", "smutsiga", "smutsigt"}
+DIRTY_EVERY = (240.0, 600.0)  # en hund (som har smutsig bild) blir smutsig efter så här många sekunder, slumpat
 ALONE_AFTER = 60.0           # sekunder ensam i ett rum innan hunden blir ensam och ledsen
 SPRITE_BOX = (170, 150)      # hundens storlek i huset (max bredd, max höjd)
 THUMB_BOX = (96, 78)         # storlek i hundlistan
@@ -28,7 +30,7 @@ ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "
 
 # ---------------------------------------------------------------- sprite-inläsning
 def _parse_name(filename):
-    """-> (id, visningsnamn, typ) där typ är "base", "held", "sleep" eller "sad"."""
+    """-> (id, visningsnamn, typ) där typ är "base", "held", "sleep", "sad" eller "dirty"."""
     stem = os.path.splitext(filename)[0]
     tokens = [t for t in re.split(r"[_\-\s]+", stem) if t]
     kind = "base"
@@ -38,7 +40,9 @@ def _parse_name(filename):
         kind = "sleep"
     elif any(t.lower() in SAD_WORDS for t in tokens):
         kind = "sad"
-    rest = [t for t in tokens if t.lower() not in HELD_WORDS | SLEEP_WORDS | SAD_WORDS] or tokens
+    elif any(t.lower() in DIRTY_WORDS for t in tokens):
+        kind = "dirty"
+    rest = [t for t in tokens if t.lower() not in HELD_WORDS | SLEEP_WORDS | SAD_WORDS | DIRTY_WORDS] or tokens
     name = " ".join(t if (t[:1].isupper() or any(c.isupper() for c in t)) else t.capitalize() for t in rest)
     return name.lower().replace(" ", "-"), name, kind
 
@@ -145,7 +149,7 @@ def _bbox(surf):
 
 
 def build_sprites(base, **extras):
-    """-> dict {"base", "held", "sleep", "sad"} (saknade poser utelämnas), beskurna och skalade till
+    """-> dict {"base", "held", "sleep", "sad", "dirty"} (saknade poser utelämnas), beskurna och skalade till
     SPRITE_BOX. Är bilderna lika stora beskärs och skalas de lika så att posen inte hoppar."""
     extras = {k: v for k, v in extras.items() if v is not None}
     imgs = dict(extras, base=base)
@@ -160,7 +164,7 @@ def build_sprites(base, **extras):
 
 
 class DogType:
-    def __init__(self, dog_id, name, sprite, held=None, placeholder=False, sleep=None, sad=None):
+    def __init__(self, dog_id, name, sprite, held=None, placeholder=False, sleep=None, sad=None, dirty=None):
         self.id, self.name, self.sprite, self.held = dog_id, name, sprite, held
         self.placeholder = placeholder
         self.thumb = _fit(sprite, THUMB_BOX)
@@ -170,6 +174,8 @@ class DogType:
         self.sleep_l = pygame.transform.rotate(sleep, 90) if sleep else None
         self.sleep_r = pygame.transform.rotate(sleep, -90) if sleep else None
         self.sad = sad
+        self.dirty = dirty
+        self.dirty_flip = pygame.transform.flip(dirty, True, False) if dirty else None
         self.sad_flip = pygame.transform.flip(sad, True, False) if sad else None
         self.bark_variant = sum(map(ord, dog_id)) % 3
 
@@ -207,7 +213,7 @@ def load_dog_types(folder=None):
     groups = {}
     for f in files:
         dog_id, name, kind = _parse_name(f)
-        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None, "sleep": None, "sad": None})
+        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None, "sleep": None, "sad": None, "dirty": None})
         if kind != "base":
             g[kind] = f
             if g["base"] is None:
@@ -216,16 +222,16 @@ def load_dog_types(folder=None):
             g["base"], g["name"] = f, name
     types = []
     for dog_id, g in sorted(groups.items()):
-        main = g["base"] or g["held"] or g["sleep"] or g["sad"]    # bara extra-bild finns: använd den som vanlig också
+        main = g["base"] or g["held"] or g["sleep"] or g["sad"] or g["dirty"]    # bara extra-bild finns: använd den som vanlig också
         try:
             base = _work_copy(os.path.join(folder, main))
-            extra = {k: _work_copy(os.path.join(folder, g[k])) for k in ("held", "sleep", "sad") if g[k] and g["base"]}
+            extra = {k: _work_copy(os.path.join(folder, g[k])) for k in ("held", "sleep", "sad", "dirty") if g[k] and g["base"]}
             sp = build_sprites(base, **extra)
             sprite, held_s, sleep_s, sad_s = sp["base"], sp.get("held"), sp.get("sleep"), sp.get("sad")
         except (pygame.error, OSError) as e:
             print("Kunde inte läsa hundbild %s: %s" % (main, e))
             continue
-        types.append(DogType(dog_id, g["name"], sprite, held_s, sleep=sleep_s, sad=sad_s))
+        types.append(DogType(dog_id, g["name"], sprite, held_s, sleep=sleep_s, sad=sad_s, dirty=sp.get("dirty")))
     if not types:
         for i, n in enumerate(("Platshållare 1", "Platshållare 2")):
             types.append(DogType("_platshallare%d" % (i + 1), n, make_placeholder(i), placeholder=True))
@@ -254,6 +260,8 @@ class Dog:
         self.on_bed = False
         self.in_tub = False
         self.alone_t = 0.0       # sekunder ensam i sitt rum
+        self.dirty = False       # smutsig (visar den smutsiga bilden) tills den badas
+        self.dirty_t = random.uniform(*DIRTY_EVERY)
         self.lonely = False      # ensam och ledsen
         self.partner = None      # samtalspartner (andra hunden) när hundarna möts och pratar
         self.word, self.say, self.chat_t = "", "", 0.0
@@ -289,6 +297,13 @@ class Dog:
     # --- uppdatering
     def update(self, dt, game):
         self.t_age += dt
+        if not self.dirty and self.t.dirty is not None and not self.in_tub and not self.held and self.state != "sleep":
+            self.dirty_t -= dt
+            if self.dirty_t <= 0:
+                self.dirty = True
+                game.fx.dust(self.x, self.y)
+                game.fx.dust(self.x, self.y - 40)
+                game.audio.play("thud")
         if self.state != "chat" or self.held:
             self.say = ""
         s = self.stats
@@ -471,6 +486,8 @@ class Dog:
         return self.on_bed or self.facing < 0
 
     def image(self):
+        if self.dirty and self.t.dirty is not None and not (self.state == "sleep" and self.t.sleep_l is not None):
+            return self.t.dirty if self.facing >= 0 else self.t.dirty_flip
         if self.state == "sleep" and not self.held and self.t.sleep_l is not None:
             return self.t.sleep_l if self.sleeps_left() else self.t.sleep_r
         if self.held and self.t.held is not None:
