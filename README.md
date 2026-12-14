@@ -36,7 +36,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
   Släpp en hund på sängen så somnar den. Släpp den på det blå vattnet i badkaret så sitter den i vattnet (kroppen under ytan); lyfter du ut den droppar den vatten en stund.
 - **Välj verktyg** längst ner (eller tryck `1`–`5`) och **klicka på en hund**:
   1. Klappa  2. Mata  3. Ge vatten  4. Leka  5. Sova (klicka igen för att väcka)
-- Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"). De stör inte när du drar, badar, matar eller låter dem sova.
+- Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"), med ljuden `assets/sounds/woff1.wav` (Bark) och `woff2.wav` (Woof). De stör inte när du drar, badar, matar eller låter dem sova.
 - En hund som varit ensam i sitt rum i en minut blir ensam och ledsen och visar en tankebubbla med en annan hund i (ledsen pose, eller ett regnmoln om hunden saknar ledsen bild). Kommer en annan hund till rummet blir den glad igen. Att klappa hjälper inte mot ensamhet.
 - Ibland blir en hund smutsig (visar sin smutsiga bild). Ge den ett bad i badkaret så blir den ren.
 - Håll musen över en hund för att se namn och hur mätarna mår

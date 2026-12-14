@@ -433,7 +433,7 @@ class Dog:
             said = any(a <= self.chat_t < b for a, b in self.windows)
             text = self.word if said else ""
             if text and not self.say:
-                game.audio.play("bark", self.t.bark_variant)
+                game.audio.play_talk(self.word, self.t.bark_variant)
             self.say = text
             if self.chat_t >= 4.5:
                 self.end_chat()

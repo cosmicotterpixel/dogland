@@ -11,6 +11,8 @@ RATE = 22050
 SOUND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "sounds")
 # riktiga ljudfiler för långvariga ljud; saknas filen används ett syntetiskt ljud (reserv)
 LOOP_FILES = {"eat": "crunch.wav", "drink": "drinking.wav"}
+# ljud när hundarna pratar med varandra: varje ord har sin egen röst (syntetiskt skall om filen saknas)
+TALK_FILES = {"Bark": "woff1.wav", "Woof": "woff2.wav"}
 
 
 def _env(i, n, attack=0.01, release=0.4):
@@ -121,6 +123,14 @@ class Audio:
                 self.file_sounds[kind] = snd
             except (pygame.error, FileNotFoundError, OSError):
                 pass
+        self.talk_sounds = {}
+        for word, fname in TALK_FILES.items():
+            try:
+                snd = pygame.mixer.Sound(os.path.join(SOUND_DIR, fname))
+                snd.set_volume(0.9)
+                self.talk_sounds[word] = snd
+            except (pygame.error, FileNotFoundError, OSError):
+                pass
         for k in range(3):      # syntetiskt dricksljud: några bubbliga klunkar
             parts, offs, t0 = [], [], 0.0
             for _ in range(random.randint(3, 4)):
@@ -198,6 +208,16 @@ class Audio:
                 snd.play()
         elif not any(s.get_num_channels() for k, s in self.sounds.items() if k.startswith(kind) or k.startswith("crunch" if kind == "eat" else kind)):
             self.play("crunch" if kind == "eat" else "drink", random.randrange(3))
+
+    def play_talk(self, word, variant=0):
+        """En hund säger sitt ord ("Bark"/"Woof") i ett samtal."""
+        if not self.ok or self.muted:
+            return
+        snd = self.talk_sounds.get(word)
+        if snd is not None:
+            snd.play()
+        else:
+            self.play("bark", variant)
 
     def stop_loop(self, kind):
         snd = self.file_sounds.get(kind)

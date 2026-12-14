@@ -37,6 +37,9 @@ def main():
     assert b.ok and not b.file_sounds and "crunch0" in b.sounds and "drink0" in b.sounds
     for kind in ("eat", "drink"):
         b.play_loop(kind); b.play_loop(kind); b.stop_loop(kind)
+    b.play_talk("Bark"); b.play_talk("Woof")
+    assert set(a.talk_sounds) == {"Bark", "Woof"} and not b.talk_sounds
+    a.play_talk("Bark"); a.play_talk("Woof")
     audio.SOUND_DIR = sdir
 
     # 1. bakgrundsborttagning: vit bakgrund blir genomskinlig, hunden består, vitt "öga" inne i hunden består
