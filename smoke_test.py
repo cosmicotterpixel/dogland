@@ -56,7 +56,7 @@ def main():
     d = os.path.join(tmp, "dogs")
     os.makedirs(d)
     for name, col in (("Pelle.png", (200, 120, 60)), ("Holding_Pelle.png", (220, 140, 80)),
-                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Sleeping_Pelle.png", (180, 100, 50)), ("Sad_Pelle.jpeg", (120, 80, 50)), ("Dirty_Pelle.png", (90, 60, 40)), ("Bamse_holding.png", (160, 110, 80))):
+                      ("Lilla_Sotis.png", (60, 60, 60)), ("Bamse.png", (150, 100, 70)), ("Sleeping_Pelle.png", (180, 100, 50)), ("Sad_Pelle.jpeg", (120, 80, 50)), ("Dirty_Pelle.png", (90, 60, 40)), ("Clothing_Pelle.png", (60, 160, 90)), ("Bamse_holding.png", (160, 110, 80))):
         s = pygame.Surface((300, 240))
         s.fill((255, 255, 255))
         pygame.draw.ellipse(s, col, (60, 50, 180, 150))
@@ -68,6 +68,7 @@ def main():
     assert by["pelle"].name == "Pelle" and by["lilla-sotis"].name == "Lilla Sotis"
     assert by["pelle"].sprite.get_size() == by["pelle"].held.get_size()
     assert by["pelle"].sleep_l is not None and by["bamse"].sleep_l is None
+    assert by["pelle"].clothing is not None and by["bamse"].clothing is None and by["pelle"].clothing.get_size() == by["pelle"].sprite.get_size()
     assert by["pelle"].dirty is not None and by["bamse"].dirty is None and by["pelle"].dirty.get_size() == by["pelle"].sprite.get_size()
     assert by["pelle"].sad is not None and by["bamse"].sad is None and by["pelle"].sad.get_size() == by["pelle"].sprite.get_size()
     assert by["pelle"].sleep_l.get_size() == by["pelle"].sleep_r.get_size()[::1]
@@ -170,6 +171,41 @@ def main():
     for x in g.dogs:
         x.dirty, x.dirty_t = False, 9999.0
         x.in_tub = False
+        x.room, x.x, x.y, x.state = "vardagsrum", 700, 520, "idle"
+
+    # garderob: hund i sovrummet med klädbild går dit, klär på sig, tar av efter WEAR_SECS; sparas
+    pel = [x for x in g.dogs if x.t.id == "pelle"][0]
+    for k, x in enumerate(g.dogs):
+        x.room, x.state, x.timer, x.dirty, x.dirty_t, x.lonely, x.dressed = "kok", "idle", 99, False, 9999.0, False, False
+        x.x, x.y = 600 + 80 * k, 520
+    pel.room, pel.x, pel.y = "sovrum", 420, 260
+    g.dress_t = 0
+    for _ in range(40):
+        g.update(1 / 60)
+        if pel.state == "to_wardrobe":
+            break
+    import random as _r
+    _r.seed(1)
+    for _ in range(40):
+        if pel.state == "to_wardrobe":
+            break
+        g.dress_t = 0
+        g.update(1 / 60)
+    assert pel.state == "to_wardrobe", pel.state
+    for _ in range(60 * 12):
+        g.update(1 / 60)
+        g.draw()
+        if pel.dressed:
+            break
+    assert pel.dressed and pel.image() is pel.t.clothing or pel.image() is pel.t.clothing_flip
+    assert g.save()
+    assert [x for x in Game(screen, dog_dir=d).dogs if x.t.id == "pelle"][0].dressed
+    pel.wear_t = 0.05
+    for _ in range(10):
+        g.update(1 / 60)
+    assert not pel.dressed, "kläderna ska tas av"
+    for x in g.dogs:
+        x.dressed, x.dirty_t = False, 9999.0
         x.room, x.x, x.y, x.state = "vardagsrum", 700, 520, "idle"
 
     # ensam i ett rum -> ensam och ledsen; sällskap -> glad igen; klapp hjälper inte

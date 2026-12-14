@@ -30,6 +30,8 @@ class House:
         self.floor_y = self.rh - FLOOR_H           # lokal y för golvkanten
         # lokala hotspots -> absoluta rektanglar
         so = self.rooms["sovrum"]
+        self.wardrobe_rect = pygame.Rect(so.x + 8, so.y + self.floor_y - 150, 84, 154)
+        self.wardrobe_stand = (so.x + 62, so.y + self.floor_y + 36)      # där hunden står när den klär sig
         self.bed_rect = pygame.Rect(so.x + 150, so.y + self.floor_y - 110, 200, 150)
         self.bed_feet_y = so.y + self.floor_y - 22
         bd = self.rooms["badrum"]
@@ -118,7 +120,18 @@ class House:
     def _sovrum(self, s):
         fy = self.floor_y
         self._base(s, (222, 208, 242), (200, 152, 104), stripe=(214, 198, 236))
-        self._window(s, 40, 48)
+        self._window(s, 112, 48)
+        # garderob
+        rr(s, (176, 124, 90), (8, fy - 150, 84, 154), 6)
+        rr(s, (150, 100, 70), (8, fy - 150, 84, 154), 6, 3)
+        rr(s, (196, 146, 108), (13, fy - 143, 36, 126), 4)
+        rr(s, (196, 146, 108), (51, fy - 143, 36, 126), 4)
+        pygame.draw.rect(s, (150, 100, 70), (8, fy - 150, 84, 8))
+        pygame.draw.circle(s, (250, 230, 150), (44, fy - 82), 3)
+        pygame.draw.circle(s, (250, 230, 150), (56, fy - 82), 3)
+        rr(s, (236, 140, 170), (20, fy - 128, 12, 14), 3)         # hänger en liten hatt-dekoration på dörren
+        rr(s, (120, 80, 55), (12, fy + 2, 12, 6), 2)
+        rr(s, (120, 80, 55), (76, fy + 2, 12, 6), 2)
         # matta
         pygame.draw.ellipse(s, (240, 190, 200), (20, fy + 14, 120, 40))
         pygame.draw.ellipse(s, (250, 215, 220), (34, fy + 20, 92, 26))

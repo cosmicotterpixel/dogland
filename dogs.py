@@ -18,6 +18,8 @@ EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 HELD_WORDS = {"holding", "hold", "hallen", "hållen", "held", "lyft", "hand"}
 SLEEP_WORDS = {"sleeping", "sleep", "sover", "sovande", "sova"}
 SAD_WORDS = {"sad", "ledsen", "ledsna", "ledsam"}
+CLOTHING_WORDS = {"clothing", "clothes", "kläder", "klader", "outfit", "dressed"}
+WEAR_SECS = 300.0            # så länge har hunden kläderna på (5 minuter)
 DIRTY_WORDS = {"dirty", "smutsig", "smutsiga", "smutsigt"}
 DIRTY_EVERY = (240.0, 600.0)  # en hund (som har smutsig bild) blir smutsig efter så här många sekunder, slumpat
 ALONE_AFTER = 60.0           # sekunder ensam i ett rum innan hunden blir ensam och ledsen
@@ -30,7 +32,7 @@ ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "
 
 # ---------------------------------------------------------------- sprite-inläsning
 def _parse_name(filename):
-    """-> (id, visningsnamn, typ) där typ är "base", "held", "sleep", "sad" eller "dirty"."""
+    """-> (id, visningsnamn, typ) där typ är "base", "held", "sleep", "sad", "dirty" eller "clothing"."""
     stem = os.path.splitext(filename)[0]
     tokens = [t for t in re.split(r"[_\-\s]+", stem) if t]
     kind = "base"
@@ -42,7 +44,9 @@ def _parse_name(filename):
         kind = "sad"
     elif any(t.lower() in DIRTY_WORDS for t in tokens):
         kind = "dirty"
-    rest = [t for t in tokens if t.lower() not in HELD_WORDS | SLEEP_WORDS | SAD_WORDS | DIRTY_WORDS] or tokens
+    elif any(t.lower() in CLOTHING_WORDS for t in tokens):
+        kind = "clothing"
+    rest = [t for t in tokens if t.lower() not in HELD_WORDS | SLEEP_WORDS | SAD_WORDS | DIRTY_WORDS | CLOTHING_WORDS] or tokens
     name = " ".join(t if (t[:1].isupper() or any(c.isupper() for c in t)) else t.capitalize() for t in rest)
     return name.lower().replace(" ", "-"), name, kind
 
@@ -149,7 +153,7 @@ def _bbox(surf):
 
 
 def build_sprites(base, **extras):
-    """-> dict {"base", "held", "sleep", "sad", "dirty"} (saknade poser utelämnas), beskurna och skalade till
+    """-> dict {"base", "held", "sleep", "sad", "dirty", "clothing"} (saknade poser utelämnas), beskurna och skalade till
     SPRITE_BOX. Är bilderna lika stora beskärs och skalas de lika så att posen inte hoppar."""
     extras = {k: v for k, v in extras.items() if v is not None}
     imgs = dict(extras, base=base)
@@ -164,7 +168,7 @@ def build_sprites(base, **extras):
 
 
 class DogType:
-    def __init__(self, dog_id, name, sprite, held=None, placeholder=False, sleep=None, sad=None, dirty=None):
+    def __init__(self, dog_id, name, sprite, held=None, placeholder=False, sleep=None, sad=None, dirty=None, clothing=None):
         self.id, self.name, self.sprite, self.held = dog_id, name, sprite, held
         self.placeholder = placeholder
         self.thumb = _fit(sprite, THUMB_BOX)
@@ -175,6 +179,8 @@ class DogType:
         self.sleep_r = pygame.transform.rotate(sleep, -90) if sleep else None
         self.sad = sad
         self.dirty = dirty
+        self.clothing = clothing
+        self.clothing_flip = pygame.transform.flip(clothing, True, False) if clothing else None
         self.dirty_flip = pygame.transform.flip(dirty, True, False) if dirty else None
         self.sad_flip = pygame.transform.flip(sad, True, False) if sad else None
         self.bark_variant = sum(map(ord, dog_id)) % 3
@@ -213,7 +219,7 @@ def load_dog_types(folder=None):
     groups = {}
     for f in files:
         dog_id, name, kind = _parse_name(f)
-        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None, "sleep": None, "sad": None, "dirty": None})
+        g = groups.setdefault(dog_id, {"name": name, "base": None, "held": None, "sleep": None, "sad": None, "dirty": None, "clothing": None})
         if kind != "base":
             g[kind] = f
             if g["base"] is None:
@@ -222,16 +228,16 @@ def load_dog_types(folder=None):
             g["base"], g["name"] = f, name
     types = []
     for dog_id, g in sorted(groups.items()):
-        main = g["base"] or g["held"] or g["sleep"] or g["sad"] or g["dirty"]    # bara extra-bild finns: använd den som vanlig också
+        main = g["base"] or g["held"] or g["sleep"] or g["sad"] or g["dirty"] or g["clothing"]    # bara extra-bild finns: använd den som vanlig också
         try:
             base = _work_copy(os.path.join(folder, main))
-            extra = {k: _work_copy(os.path.join(folder, g[k])) for k in ("held", "sleep", "sad", "dirty") if g[k] and g["base"]}
+            extra = {k: _work_copy(os.path.join(folder, g[k])) for k in ("held", "sleep", "sad", "dirty", "clothing") if g[k] and g["base"]}
             sp = build_sprites(base, **extra)
             sprite, held_s, sleep_s, sad_s = sp["base"], sp.get("held"), sp.get("sleep"), sp.get("sad")
         except (pygame.error, OSError) as e:
             print("Kunde inte läsa hundbild %s: %s" % (main, e))
             continue
-        types.append(DogType(dog_id, g["name"], sprite, held_s, sleep=sleep_s, sad=sad_s, dirty=sp.get("dirty")))
+        types.append(DogType(dog_id, g["name"], sprite, held_s, sleep=sleep_s, sad=sad_s, dirty=sp.get("dirty"), clothing=sp.get("clothing")))
     if not types:
         for i, n in enumerate(("Platshållare 1", "Platshållare 2")):
             types.append(DogType("_platshallare%d" % (i + 1), n, make_placeholder(i), placeholder=True))
@@ -260,6 +266,8 @@ class Dog:
         self.on_bed = False
         self.in_tub = False
         self.alone_t = 0.0       # sekunder ensam i sitt rum
+        self.dressed = False     # har kläder på (visar klädbilden)
+        self.wear_t = 0.0        # sekunder kvar med kläderna på
         self.dirty = False       # smutsig (visar den smutsiga bilden) tills den badas
         self.dirty_t = random.uniform(*DIRTY_EVERY)
         self.lonely = False      # ensam och ledsen
@@ -304,6 +312,13 @@ class Dog:
                 game.fx.dust(self.x, self.y)
                 game.fx.dust(self.x, self.y - 40)
                 game.audio.play("thud")
+        if self.dressed:
+            self.wear_t -= dt
+            if self.wear_t <= 0:                       # tar av sig kläderna igen
+                self.dressed = False
+                game.fx.dust(self.x, self.y - 50, 8)
+                game.fx.stars(self.x, self.y - 60, 4)
+                game.audio.play("pop")
         if self.state != "chat" or self.held:
             self.say = ""
         s = self.stats
@@ -377,6 +392,27 @@ class Dog:
                     self.facing = 1 if dx > 0 else -1
         elif st in ("meet", "wait", "chat"):
             self.update_social(dt, game)
+        elif st == "to_wardrobe":
+            dx, dy = self.tx - self.x, self.ty - self.y
+            d = math.hypot(dx, dy)
+            if abs(dx) > 2:
+                self.facing = 1 if dx > 0 else -1
+            if d < 4:
+                self.state, self.timer, self.facing = "dressing", 1.8, 1
+                game.audio.play("click")
+            else:
+                step = min(75 * dt, d)
+                self.x += dx / d * step
+                self.y += dy / d * step
+        elif st == "dressing":
+            if int(self.t_age * 6) != int((self.t_age - dt) * 6):
+                game.fx.stars(self.x, self.y - 60, 1)
+            if self.timer <= 0:
+                self.dressed, self.wear_t = True, WEAR_SECS
+                self.state, self.timer = "idle", random.uniform(2.0, 4.0)
+                game.fx.stars(self.x, self.y - 70, 8)
+                game.fx.hearts(self.x, self.y - 100, 3)
+                game.audio.play("happy")
         elif st in ("eat", "drink"):
             if int(self.t_age * 4) != int((self.t_age - dt) * 4):
                 if st == "eat":
@@ -494,6 +530,8 @@ class Dog:
             return self.t.held if self.facing >= 0 else self.t.held_flip
         if self.is_sad and self.t.sad is not None and self.state in ("idle", "walk", "meet", "wait", "chat"):
             return self.t.sad if self.facing >= 0 else self.t.sad_flip
+        if self.dressed and self.t.clothing is not None:
+            return self.t.clothing if self.facing >= 0 else self.t.clothing_flip
         return self.t.sprite if self.facing >= 0 else self.t.flip
 
     def render(self):

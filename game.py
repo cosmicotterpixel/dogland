@@ -37,6 +37,7 @@ class Game:
         self.big = pygame.font.Font(None, 34)
         self.autosave = AUTOSAVE_SECS
         self.social_t = random.uniform(5.0, 9.0)
+        self.dress_t = random.uniform(12.0, 25.0)
         self.time = 0.0
         self.load()
 
@@ -59,6 +60,11 @@ class Game:
             if d.get("sleeping"):
                 dog.state, dog.on_bed = "sleep", bool(d.get("on_bed"))
             dog.dirty = bool(d.get("dirty")) and dt.dirty is not None
+            try:
+                dog.dressed = bool(d.get("dressed")) and dt.clothing is not None
+                dog.wear_t = max(1.0, float(d.get("wear", dogs_mod.WEAR_SECS))) if dog.dressed else 0.0
+            except (TypeError, ValueError):
+                dog.dressed, dog.wear_t = False, 0.0
             dog.in_tub = bool(d.get("in_tub")) and room == "badrum"
             try:
                 dog.alone_t = max(0.0, float(d.get("alone", 0.0)))
@@ -72,7 +78,8 @@ class Game:
             {"id": d.t.id, "room": d.room, "x": round(d.x, 1), "y": round(d.y, 1),
              "stats": {k: round(v, 3) for k, v in d.stats.items()},
              "sleeping": d.state == "sleep", "on_bed": d.on_bed, "in_tub": d.in_tub,
-             "alone": round(d.alone_t, 1), "dirty": d.dirty}
+             "alone": round(d.alone_t, 1), "dirty": d.dirty,
+             "dressed": d.dressed, "wear": round(d.wear_t, 1)}
             for d in self.dogs if not d.held]}
         return save.write(data)
 
@@ -279,6 +286,19 @@ class Game:
         b.state, b.partner, b.timer = "wait", a, 14.0
         return True
 
+    def start_dressing(self):
+        """En hund i sovrummet (som har klädbild) går ibland till garderoben och klär på sig."""
+        h = self.house
+        cand = [d for d in self.dogs if d.room == "sovrum" and d.t.clothing is not None and not d.dressed
+                and d.state in ("idle", "walk") and not d.held and not d.on_bed and not d.in_tub and d.z <= 0]
+        if not cand or random.random() > 0.6:
+            return False
+        d = random.choice(cand)
+        x0, x1 = h.x_range("sovrum", d.t.sprite.get_width())
+        d.tx, d.ty = min(x1, max(x0, h.wardrobe_stand[0])), h.wardrobe_stand[1]
+        d.state, d.partner = "to_wardrobe", None
+        return True
+
     def start_chat(self, a, b):
         """Båda är på plats: en säger Bark och den andra Woof, aldrig samtidigt."""
         a.word, b.word = random.sample(("Bark", "Woof"), 2)
@@ -320,6 +340,10 @@ class Game:
     def update(self, dt):
         self.time += dt
         self.social_t -= dt
+        self.dress_t -= dt
+        if self.dress_t <= 0:
+            self.dress_t = random.uniform(20.0, 45.0)
+            self.start_dressing()
         if self.social_t <= 0:
             self.social_t = random.uniform(8.0, 16.0)
             self.start_social()
@@ -381,6 +405,14 @@ class Game:
             pdraw.circle(s, (200, 170, 140), (bx, by), 20, 2)
             pdraw.polygon(s, (255, 255, 255), [(bx - 6, by + 16), (bx + 6, by + 16), (bx, by + 26)])
             draw_icon(s, {"food": "food", "water": "water", "sleep": "sleep"}[need], bx, by, 20)
+
+    def draw_wardrobe_open(self, s):
+        r = self.house.wardrobe_rect
+        pdraw.rect(s, (90, 60, 45), (r.x + 12, r.y + 10, r.w - 24, r.h - 24), border_radius=3)
+        for k, c in enumerate(((240, 150, 170), (150, 190, 240), (250, 210, 110))):
+            pdraw.rect(s, c, (r.x + 18 + k * 17, r.y + 24, 12, 40), border_radius=3)
+        pdraw.polygon(s, (196, 146, 108), [(r.x + 12, r.y + 10), (r.x - 6, r.y + 20), (r.x - 6, r.bottom - 22), (r.x + 12, r.bottom - 14)])
+        pdraw.polygon(s, (196, 146, 108), [(r.right - 12, r.y + 10), (r.right + 6, r.y + 20), (r.right + 6, r.bottom - 22), (r.right - 12, r.bottom - 14)])
 
     def draw_tub_front(self, s, dog):
         h = self.house
@@ -461,6 +493,8 @@ class Game:
                 pdraw.rect(s, (255, 230, 90), self.house.rooms[room], 4, border_radius=4)
                 if room == "sovrum" and self.house.bed_rect.collidepoint(self.mouse):
                     pdraw.rect(s, (255, 255, 255), self.house.bed_rect.inflate(-20, -40).move(0, 30), 3, border_radius=10)
+        if any(d.state == "dressing" for d in self.dogs):
+            self.draw_wardrobe_open(s)
         for dog in sorted((d for d in self.dogs if not d.held), key=lambda d: d.y):
             self.draw_dog(s, dog)
             if dog.in_tub:      # kroppen nedsänkt: vattnet och karets framvägg ritas över hunden

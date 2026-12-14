@@ -39,6 +39,7 @@ Hämta nyheter och nya hundar senare med `git pull`.
 - Hundar i samma rum går ibland fram till varandra och pratar i pratbubblor ("Bark" och "Woof"), med ljuden `assets/sounds/woff1.wav` (Bark) och `woff2.wav` (Woof). De stör inte när du drar, badar, matar eller låter dem sova.
 - En hund som varit ensam i sitt rum i en minut blir ensam och ledsen och visar en tankebubbla med en annan hund i (ledsen pose, eller ett regnmoln om hunden saknar ledsen bild). Kommer en annan hund till rummet blir den glad igen. Att klappa hjälper inte mot ensamhet.
 - Ibland blir en hund smutsig (visar sin smutsiga bild). Ge den ett bad i badkaret så blir den ren.
+- I sovrummet finns en garderob: hundar som har kläder går ibland dit och klär på sig.
 - Håll musen över en hund för att se namn och hur mätarna mår
   (mat, vatten, glädje, energi). En pratbubbla visas när en hund är hungrig, törstig eller trött.
 - `M` = ljud av/på, `F11` = helskärm, `Esc` = avsluta.
@@ -68,6 +69,9 @@ Så fungerar det:
 - **Smutsig bild**: lägg en bild vars namn innehåller `dirty` (eller `smutsig`), t.ex. `Dirty_Nisse.png`. Då och då
   (ovanligt, ungefär var 4:e–10:e minut) blir en hund med smutsig bild smutsig och visar den. Hunden blir ren igen när
   den badas (släpps på det blå vattnet i badkaret). Hundar utan smutsig bild blir aldrig smutsiga.
+- **Kläder**: lägg en bild vars namn innehåller `clothing` (eller `kläder`, `clothes`, `outfit`), t.ex.
+  `Clothing_Nisse.png`. Hundar med klädbild går då och då till garderoben i sovrummet, klär på sig och visar klädbilden
+  i 5 minuter, sedan tar de av sig igen. Hundar utan klädbild använder inte garderoben.
 - **Sovpose**: lägg en bild vars namn innehåller `sleeping` (eller `sleep`, `sover`), t.ex.
   `Sleeping_Nisse.png`. Rita hunden *stående* – spelet roterar den 90° så att hunden ligger ner när den
   sover (med huvudet mot kudden i sängen). Saknas den används vanliga bilden.
