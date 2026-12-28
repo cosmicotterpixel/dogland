@@ -7,7 +7,7 @@ och sparar automatiskt hur du lämnade huset.
 
 Alla hundar är ritade av Juni (de visas precis som de är ritade) – hus, möbler, ljud och musik görs i kod, i mjuka pastellfärger (`pastel.py`).
 
-## Installera
+## Installera (macOS/Linux)
 
 Du behöver Python 3.9 eller nyare.
 
@@ -28,6 +28,27 @@ python main.py
 (Första gången efter ett nytt skal: `source .venv/bin/activate` i mappen först.)
 
 Hämta nyheter och nya hundar senare med `git pull`.
+
+## Windows
+
+1. Installera Python (3.9 eller nyare) från <https://www.python.org/downloads/windows/>.
+   Kryssa i **Add python.exe to PATH** om installationen frågar.
+2. Installera Git från <https://git-scm.com/download/win>.
+3. Öppna **Kommandotolken** eller **PowerShell** och kör:
+
+```bat
+git clone https://github.com/cosmicotterpixel/dogland.git
+cd dogland
+py -m pip install -r requirements.txt
+py main.py
+```
+
+Sedan räcker det att dubbelklicka på `run_windows.bat` i mappen (den installerar pygame-ce
+om det saknas och startar spelet). Hämta nyheter med `git pull` i mappen.
+
+- Säger Windows att `py` inte finns: prova `python` i stället för `py`.
+- Går `pygame-ce` inte att installera på en helt ny Python-version: installera versionen före.
+- Sparfilen ligger i `C:\Users\<ditt namn>\.dogland\save.json`.
 
 ## Kontroller (musen räcker!)
 

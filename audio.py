@@ -99,13 +99,21 @@ class Audio:
             self.ok = False
 
     # ------------------------------------------------------------------ skapa ljud
+    def _make_sound(self, mono):
+        """Mono-sampel -> Sound med så många kanaler som mixern fick (på t.ex. 5.1-ljud i
+        Windows är det fler än två)."""
+        channels = pygame.mixer.get_init()[2]
+        buf = array.array("h", bytes(2 * channels * len(mono)))
+        for c in range(channels):
+            buf[c::channels] = mono
+        return pygame.mixer.Sound(buffer=buf.tobytes())
+
     def _sound(self, name, samples, vol=0.8):
         buf = array.array("h")
         for v in samples:
             s = int(max(-1.0, min(1.0, v)) * 32767)
             buf.append(s)
-            buf.append(s)
-        snd = pygame.mixer.Sound(buffer=buf.tobytes())
+        snd = self._make_sound(buf)
         snd.set_volume(vol)
         self.sounds[name] = snd
 
@@ -179,8 +187,7 @@ class Audio:
             for v in samples:
                 s = int(max(-1, min(1, v)) * 32767)
                 buf.append(s)
-                buf.append(s)
-            self.music = pygame.mixer.Sound(buffer=buf.tobytes())
+            self.music = self._make_sound(buf)
             self.music.set_volume(0.0 if self.muted else 0.35)
             self.music.play(loops=-1)
         except Exception as e:
