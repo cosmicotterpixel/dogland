@@ -260,13 +260,13 @@ def main():
     # gammal sparfil med klapp-fält (unpetted) ska laddas utan krasch
     import json
     old = {"version": 1, "dogs": [{"id": "pelle", "room": "kok", "x": 500, "y": 520, "unpetted": 99.0, "stats": {}}]}
-    with open(save.save_path(), "w") as f:
+    with open(save.save_path(), "w", encoding="utf-8") as f:
         json.dump(old, f)
     g3 = Game(screen, dog_dir=d)
     assert len(g3.dogs) == 1 and not g3.dogs[0].lonely
     g3.update(1 / 60)
     # trasig sparfil får inte krascha
-    with open(save.save_path(), "w") as f:
+    with open(save.save_path(), "w", encoding="utf-8") as f:
         f.write("{trasig")
     Game(screen, dog_dir=d)
     print("OK – röktesten gick igenom")

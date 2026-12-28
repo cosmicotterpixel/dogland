@@ -1,4 +1,7 @@
-"""Dogland – starta spelet med:  python main.py"""
+"""Dogland – starta spelet med:  python main.py   (Windows: py main.py)"""
+import os
+import sys
+
 import pygame
 
 import focus
@@ -15,6 +18,10 @@ def make_icon():
 
 
 def main():
+    if sys.platform == "win32":
+        # Utan detta förstorar Windows fönstret vid skärmskalning (125/150 %): suddigt, och
+        # nederkanten med verktygen kan hamna utanför skärmen. Måste sättas före pygame.init().
+        os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
     pygame.init()
     pygame.display.set_icon(make_icon())
     flags = pygame.SCALED | pygame.RESIZABLE
